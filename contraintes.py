@@ -2,7 +2,7 @@ import re
 
 from objets import Modele, Solution, Employe, Poste
 
-def contrainte_1(sol: Solution) -> bool:
+def contrainte_1(sol: Solution, employe: int | None = None) -> bool:
     """
     Contrainte sur l'affectation des employés aux postes :
     Chaque employé ne peut être affecté qu’à un seul type de poste par jour, au plus.
@@ -13,15 +13,15 @@ def contrainte_1(sol: Solution) -> bool:
     Args:
         sol (Solution)
     """
-    
-    for e in range(len(sol.x_ejp[0][0])):
+    employes = [employe] if employe is not None else range(len(sol.x_ejp[0][0]))
+    for e in employes:
         for j in range(len(sol.x_ejp[0])):
             somme_postes = sum(sol.x_ejp[p][j][e] for p in range(len(sol.x_ejp)))
             if somme_postes > 1:
                 return False
     return True
 
-def contrainte_2(sol: Solution, modele: Modele) -> bool:
+def contrainte_2(sol: Solution, modele: Modele, employe: int | None = None) -> bool:
     """
     Contrainte sur l'incapacité d'enchaîner certains types de postes :
     Certain types de poste ne peuvent pas être enchaînés.
@@ -33,16 +33,17 @@ def contrainte_2(sol: Solution, modele: Modele) -> bool:
         sol (Solution)
         modele (Modele)
     """
+    employes = [employe] if employe is not None else range(len(sol.x_ejp[0][0]))
     for i in range(len(sol.x_ejp)):
         for j in range(len(sol.x_ejp[i])):
-            for e in range(len(sol.x_ejp[i][j])):
+            for e in employes:
                 if sol.x_ejp[i][j][e] == 1:
                     for poste_interdit in modele.P[i].I:
                         if j + 1 < len(sol.x_ejp[i]) and sol.x_ejp[poste_interdit][j + 1][e] == 1:
                             return False
     return True
 
-def contrainte_3(sol: Solution, modele: Modele) -> bool:
+def contrainte_3(sol: Solution, modele: Modele, employe: int | None = None) -> bool:
     """ 
     Contrainte sur le nombre maximum d'affectations d'un employé à un poste :
     Chaque employé ne peut pas être affecté à un poste plus de m_max_p fois.
@@ -54,14 +55,15 @@ def contrainte_3(sol: Solution, modele: Modele) -> bool:
         sol (Solution):
         modele (Modele):
     """
-    for e in range(len(sol.x_ejp[0][0])):
+    employes = [employe] if employe is not None else range(len(sol.x_ejp[0][0]))
+    for e in employes:
         for p in range(len(sol.x_ejp)):
             count = sum(sol.x_ejp[p][j][e] for j in range(len(sol.x_ejp[p])))
             if count > modele.E[e].m_max_p[p]:
                 return False
     return True
 
-def contrainte_4(sol: Solution, modele: Modele) -> bool:
+def contrainte_4(sol: Solution, modele: Modele, employe: int | None = None) -> bool:
     """
     Contrainte sur le temps minimal et maximal de travail d'un employé :
     Chaque employé travaille un total total borné
@@ -73,7 +75,8 @@ def contrainte_4(sol: Solution, modele: Modele) -> bool:
         sol (Solution):
         modele (Modele):
     """
-    for e in range(len(sol.x_ejp[0][0])):
+    employes = [employe] if employe is not None else range(len(sol.x_ejp[0][0]))
+    for e in employes:
         total_work = 0
         for p in range(len(sol.x_ejp)):
             duree = modele.P[p].d_min
@@ -83,7 +86,7 @@ def contrainte_4(sol: Solution, modele: Modele) -> bool:
             return False
     return True
 
-def contrainte_5_6(sol: Solution, modele: Modele) -> bool:
+def contrainte_5_6(sol: Solution, modele: Modele, employe: int | None = None) -> bool:
     """
     Contrainte sur le nombre de jours consécutifs travaillés :
     Chaque employé doit travailler un nombre de jours consécutifs borné
@@ -97,9 +100,9 @@ def contrainte_5_6(sol: Solution, modele: Modele) -> bool:
     """
     nb_postes = len(sol.x_ejp)
     nb_jours = len(sol.x_ejp[0])
-    nb_employes = len(sol.x_ejp[0][0])
+    employes = [employe] if employe is not None else range(len(sol.x_ejp[0][0]))
 
-    for e in range(nb_employes):
+    for e in employes:
         c_min = modele.E[e].c_min
         c_max = modele.E[e].c_max
         travaille = [any(sol.x_ejp[p][j][e] == 1 for p in range(nb_postes)) for j in range(nb_jours)]
@@ -116,7 +119,7 @@ def contrainte_5_6(sol: Solution, modele: Modele) -> bool:
                 j += 1
     return True
 
-def contrainte_7(sol: Solution, modele: Modele) -> bool:
+def contrainte_7(sol: Solution, modele: Modele, employe: int | None = None) -> bool:
     """
     Contrainte sur le nombre de jours consécutifs de repos :
     Chaque employé a un nombre minimum consécutifs de jour de repos :
@@ -131,9 +134,9 @@ def contrainte_7(sol: Solution, modele: Modele) -> bool:
     
     nb_postes = len(sol.x_ejp)
     nb_jours = len(sol.x_ejp[0])
-    nb_employes = len(sol.x_ejp[0][0])
+    employes = [employe] if employe is not None else range(len(sol.x_ejp[0][0]))
 
-    for e in range(nb_employes):
+    for e in employes:
         r_min = modele.E[e].r_min
         repos = [not any(sol.x_ejp[p][j][e] == 1 for p in range(nb_postes)) for j in range(nb_jours)]
         j = 0
@@ -149,7 +152,7 @@ def contrainte_7(sol: Solution, modele: Modele) -> bool:
                 j += 1
     return True
 
-def contrainte_8(sol: Solution, modele: Modele) -> bool:
+def contrainte_8(sol: Solution, modele: Modele, employe: int | None = None) -> bool:
     """
     Contrainte sur le nombre maximum de week-ends travaillés :
     Chaque employé ne peut pas travailler plus de w_max week-ends.
@@ -162,16 +165,28 @@ def contrainte_8(sol: Solution, modele: Modele) -> bool:
         modele (Modele):
     """
     
-    for e in range(len(sol.x_ejp[0][0])):
+    nb_postes = len(modele.P)
+    employes = [employe] if employe is not None else range(len(modele.E))
+    
+    for e in employes:
         weekend_count = 0
         for w in range(len(modele.W)):
-            if sol.t_ew[w][e] == 1:
+            samedi = 7 * w + 5
+            dimanche = 7 * w + 6
+            travaille_we = False
+            if samedi < modele.h and any(sol.x_ejp[p][samedi][e] for p in range(nb_postes)):
+                travaille_we = True
+            elif dimanche < modele.h and any(sol.x_ejp[p][dimanche][e] for p in range(nb_postes)):
+                travaille_we = True
+                
+            if travaille_we:
                 weekend_count += 1
+                
         if weekend_count > modele.E[e].w_max:
             return False
     return True
 
-def contrainte_9(sol: Solution, modele: Modele) -> bool:
+def contrainte_9(sol: Solution, modele: Modele, employe: int | None = None) -> bool:
     """
     Contrainte sur les jours de repos imposés :
     Chaque employé a des jours de repos imposés.
@@ -183,7 +198,8 @@ def contrainte_9(sol: Solution, modele: Modele) -> bool:
         sol (Solution):
         modele (Modele):
     """
-    for e in range(len(sol.x_ejp[0][0])):
+    employes = [employe] if employe is not None else range(len(sol.x_ejp[0][0]))
+    for e in employes:
         for j in range(len(sol.x_ejp[0])):
             for p in range(len(sol.x_ejp)):
                 if sol.x_ejp[p][j][e] == 1 and j in modele.E[e].R:
@@ -203,53 +219,14 @@ def contrainte_10(sol: Solution, modele: Modele) -> bool:
         modele (Modele):
     """
     for p in range(len(sol.x_ejp)):
-        for j in range(len(sol.x_ejp[p])):
-            total_employees = sum(sol.x_ejp[p][j][e] - sol.y_jp_m[p][j] + sol.y_jp_e[p][j] for e in range(len(sol.x_ejp[p][j])))
-            if total_employees == modele.P[p].u_j[j]:
-                return True
-            else:
+        for j in range(modele.h):
+            total_affectes = sum(sol.x_ejp[p][j][e] for e in range(len(modele.E)))
+            if total_affectes != modele.P[p].u_j[j]:
                 return False
     return True
 
-def calculer_q_ejp(sol: Solution, e:Employe, p:Poste, j:int) -> int:
-    """
-    Calcule la pénalité si l’employé e n’est pas affecté au type de poste p le jour j alors qu’il le souhaitait.
 
-    Returns:
-        q_ejp (int): la pénalité si l’employé e n’est pas affecté au type de poste p le jour j alors qu’il le souhaitait
-
-    Args:
-        sol (Solution):
-        e (Employe):
-        p (Poste):
-        j (int):
-    """
-    for souhait in e.s.values():
-        if souhait[0] == j and souhait[1].poste == p:
-            if sol.x_ejp[e.s[j].poste][j][e] == 0:
-                return souhait[1].poids
-    return 0
-
-def calculer_p_ejp(sol: Solution, e:Employe, p:Poste, j:int) -> int:
-    """
-    Calcule la pénalité si l’employé e n’est pas affecté au type de poste p le jour j alors qu’il le souhaitait.
-
-    Returns:
-        p_ejp (int): la pénalité si l’employé e est affecté au type de poste p le jour j alors qu’il ne le souhaitait pas
-
-    Args:
-        sol (Solution):
-        e (Employe):
-        p (Poste):
-        j (int):
-    """
-    for non_souhait in e.no_s.values():
-        if non_souhait[0] == j and non_souhait[1].poste == p:
-            if sol.x_ejp[e.no_s[j].poste][j][e] == 1:
-                return non_souhait[1].poids
-    return 0
-
-def fonction_objective(sol: Solution, modele: Modele):
+def fonction_objective(sol: Solution, modele: Modele) -> int:
     """
     Fonction objectif :
     Minimiser le nombre de pénalités pour manque ou excédent de personnel.
@@ -258,17 +235,49 @@ def fonction_objective(sol: Solution, modele: Modele):
         sol (Solution):
         modele (Modele):
     """
-    
-    resultat_1 = 0
-    resultat_2 = 0
-    
-    for p in range(len(sol.x_ejp)):
-        for j in range(len(sol.x_ejp[p])):
-            for e in range(len(sol.x_ejp[p][j])):
-                resultat_1 += (calculer_q_ejp(sol, modele.E[e], modele.P[p], j) * (1- sol.x_ejp[p][j][e])) + (calculer_p_ejp(sol, modele.E[e], modele.P[p], j) * sol.x_ejp[p][j][e])
-                
-    for p in range(len(sol.x_ejp)):
-        for j in range(len(sol.x_ejp[p])):
-            resultat_2 += (modele.P[p].v_min_j * sol.y_jp_m[p][j]) + (modele.P[p].v_max_j * sol.y_jp_e[p][j]) 
 
-    return resultat_1 + resultat_2
+    penalite_totale = 0
+    nb_postes = len(modele.P)
+    nb_jours = modele.h
+    nb_employes = len(modele.E)
+
+    # 1. Pénalité q_ejp : souhait d'affectation non honoré
+    for e_idx, emp in enumerate(modele.E):
+        for j, req in emp.s.items():
+            if j < nb_jours and not sol.x_ejp[req.poste][j][e_idx]:
+                penalite_totale += req.poids
+
+    # 2. Pénalité p_ejp : affectation non souhaitée réalisée
+    for e_idx, emp in enumerate(modele.E):
+        for j, req in emp.no_s.items():
+            if j < nb_jours and sol.x_ejp[req.poste][j][e_idx]:
+                penalite_totale += req.poids
+
+    # 3 & 4. Pénalités de couverture : manque (v_min_j) et excédent (v_max_j)
+    for p in range(nb_postes):
+        for j in range(nb_jours):
+            total_affectes = sum(sol.x_ejp[p][j][e] for e in range(nb_employes))
+            besoin = modele.P[p].u_j[j]
+
+            if total_affectes < besoin:
+                penalite_totale += (besoin - total_affectes) * modele.P[p].v_min_j[j]
+            elif total_affectes > besoin:
+                penalite_totale += (total_affectes - besoin) * modele.P[p].v_max_j[j]
+
+    return penalite_totale
+
+
+def est_solution_faisable(sol: Solution, modele: Modele, employe: int | None = None) -> bool:
+    """
+    Vérifie l'ensemble des contraintes dures (1 à 9).
+    """
+    return (
+        contrainte_1(sol, employe) and
+        contrainte_2(sol, modele, employe) and
+        contrainte_3(sol, modele, employe) and
+        contrainte_4(sol, modele, employe) and
+        contrainte_5_6(sol, modele, employe) and
+        contrainte_7(sol, modele, employe) and
+        contrainte_8(sol, modele, employe) and
+        contrainte_9(sol, modele, employe)
+    )
