@@ -67,6 +67,35 @@ CHAMPS_SYNTHESE = ('instance','algorithme','executions','succes','echecs','minim
 CHAMPS_PAIRES = ('instance','graine','cout_initial','cout_vns','cout_tabou','delta_vns_moins_tabou','gagnant')
 
 
+CHAMPS_HYBRIDES = ('instance', 'graine', 'reference', 'cout_initial', 'cout_reference',
+                    'cout_hybride', 'delta_hybride_moins_reference', 'gagnant')
+
+
+def comparer_hybride(lignes: Iterable[LigneCSV]) -> list[LigneSynthese]:
+    """Comparaisons appariées avec chaque méthode classique, sans changer l'ancien CSV."""
+    groupes = defaultdict(dict)
+    for r in lignes:
+        if r['statut'] == 'ok':
+            groupes[r['instance'], r['graine']][r['algorithme']] = r
+    comparaisons = []
+    for (instance, graine), groupe in groupes.items():
+        if 'hybride' not in groupe:
+            continue
+        h = groupe['hybride']
+        for algo in ('vns', 'tabou'):
+            if algo not in groupe:
+                continue
+            r = groupe[algo]
+            if any(h.get(c) != r.get(c) for c in ('sha256', 'sha256_initiale', 'cout_initial')):
+                raise ValueError(f'Conditions initiales différentes : {instance}, {graine}')
+            a, b = int(h['cout_final']), int(r['cout_final'])
+            comparaisons.append(dict(instance=instance, graine=graine, reference=algo,
+                                      cout_initial=int(h['cout_initial']), cout_reference=b,
+                                      cout_hybride=a, delta_hybride_moins_reference=a-b,
+                                      gagnant='hybride' if a<b else algo if b<a else 'egalite'))
+    return comparaisons
+
+
 def graphiques(
     sortie: Path, lignes: list[LigneCSV], convergence: list[LigneCSV], synthese: list[LigneSynthese]
 ) -> None:
@@ -77,7 +106,7 @@ def graphiques(
     instances = sorted({r['instance'] for r in synthese}, key=lambda s: (len(s), s))
     if instances and any(r['succes'] for r in synthese):
         fig, ax = plt.subplots(figsize=(max(8, len(instances)*0.45), 5))
-        for algo in ('vns','tabou'):
+        for algo in ('vns','tabou','hybride'):
             valeurs = {r['instance']:r['amelioration_moyenne_pct'] for r in synthese
                        if r['algorithme']==algo and r['succes']}
             if valeurs:
@@ -118,6 +147,7 @@ def analyser(
     dossier = Path(dossier)
     lignes = lire_csv(dossier/'resultats.csv')
     synthese, paires = synthetiser(lignes)
+    hybrides = comparer_hybride(lignes)
     sortie = Path(sortie) if sortie else dossier/'analyse'
     sortie.mkdir(parents=True, exist_ok=False)
     ecrire_csv(sortie/'synthese.csv', CHAMPS_SYNTHESE, synthese)
@@ -133,7 +163,7 @@ def analyser(
         enregistrees = {(r['instance'],r['graine'],r['algorithme']) for r in lignes}
         if enregistrees - combinaisons:
             raise ValueError('Résultats absents du manifeste de campagne')
-        attendues = len({(i,g) for i,g,a in combinaisons}) if set(config['algorithmes']) == {'vns','tabou'} else 0
+        attendues = len({(i,g) for i,g,a in combinaisons}) if {'vns','tabou'} <= set(config['algorithmes']) else 0
         manquantes = len(combinaisons-enregistrees)
     else:
         attendues = len({(r['instance'],r['graine']) for r in lignes})
@@ -146,6 +176,17 @@ def analyser(
              f'Égalités : {comptes["egalite"]}\n'
              'Les paires incomplètes sont exclues des comparaisons. Les coûts bruts ne sont pas agrégés entre instances.\n')
     (sortie/'bilan.txt').write_text(texte, encoding='utf-8')
+    if any(r['algorithme'] == 'hybride' for r in lignes):
+        ecrire_csv(sortie/'comparaisons_hybrides.csv', CHAMPS_HYBRIDES, hybrides)
+        for algo in ('vns', 'tabou'):
+            rs = [r for r in hybrides if r['reference'] == algo]
+            if rs:
+                victoires = sum(r['gagnant'] == 'hybride' for r in rs)
+                egalites = sum(r['gagnant'] == 'egalite' for r in rs)
+                texte += (f'Hybride vs {algo} : {len(rs)} paires complètes, '
+                          f'{victoires} victoires, {len(rs)-victoires-egalites} défaites, '
+                          f'{egalites} égalités\n')
+        (sortie/'bilan.txt').write_text(texte, encoding='utf-8')
     print(texte)
     if tracer:
         graphiques(sortie,lignes,lire_csv(dossier/'convergence.csv'),synthese)

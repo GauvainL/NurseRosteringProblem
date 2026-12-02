@@ -43,6 +43,28 @@ python -m nurse_rostering Instances/Instance1.txt --duree 5
 Après installation, `nrp`, `nrp-experimentations` et `nrp-analyse` donnent accès aux
 mêmes interfaces que les trois scripts en racine. Consulter `--help` pour les options.
 
+## Métaheuristique hybride
+
+L'hybride transmet le meilleur planning de chaque phase à la suivante. Trois
+stratégies sont disponibles : `vns-tabou`, `tabou-vns` et `alternance` (par défaut,
+deux couples VNS/tabou, réglables par `--cycles-hybrides`). Les budgets de temps,
+propositions et itérations sont partagés entre les phases, et le reliquat est
+redistribué. Les états internes et les sous-graines sont renouvelés à chaque phase.
+
+```bash
+python main.py Instances/Instance1.txt --algorithme hybride --duree 30 --strategie-hybride vns-tabou
+python main.py Instances/Instance1.txt --algorithme hybride --propositions 10000 --graine 42 --cycles-hybrides 3
+python experimentations.py --instances 1 2 3 --algorithme tous --duree 10 --sortie Resultats/comparaison_hybride
+python analyse_resultats.py Resultats/comparaison_hybride --graphiques
+```
+
+`les-deux` conserve son comportement historique (comparaison indépendante VNS et
+tabou). `tous` ajoute l'hybride, avec le même budget par méthode. L'analyse conserve
+le CSV VNS/tabou et produit `comparaisons_hybrides.csv` pour les paires réussies
+hybride/VNS et hybride/tabou. La convergence est cumulée sur toutes les phases.
+Les budgets temporels demeurent coopératifs. Une phase n'est pas reprise avec son
+ancien état interne ; multiplier les cycles peut donc pénaliser l'intensification.
+
 ## Expérimentations
 
 ```bash
@@ -86,6 +108,7 @@ NurseRosteringProblem/
 │   ├── metaheuristiques.py       # échantillonnage commun
 │   ├── recherche_locale.py       # VND
 │   ├── vns.py / tabou.py         # métaheuristiques
+│   ├── hybride.py               # composition à budget partagé
 │   ├── execution.py             # exécution et vérifications indépendantes
 │   ├── main.py                  # CLI unitaire
 │   ├── experimentations.py       # CLI de campagne

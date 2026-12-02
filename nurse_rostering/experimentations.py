@@ -18,6 +18,7 @@ from .contraintes import est_solution_faisable, fonction_objective
 from .lecture_ecriture import lire_donnees, sauvegarder_solution_ros
 from .execution import ConfigurationRecherche, construire_initiale, executer_recherche
 from .objets import Solution
+from .hybride import STRATEGIES_HYBRIDES
 
 
 ConstructeurInitial = Callable[..., Solution | None]
@@ -69,7 +70,7 @@ def campagne(
         raise ValueError('Campagne vide')
     if len({p.stem for p in instances}) != len(instances) or len(set(graines)) != len(graines):
         raise ValueError('Noms d’instances ou graines dupliqués')
-    if len(set(algorithmes)) != len(algorithmes) or set(algorithmes) - {'vns', 'tabou'}:
+    if len(set(algorithmes)) != len(algorithmes) or set(algorithmes) - {'vns', 'tabou', 'hybride'}:
         raise ValueError('Algorithmes invalides ou dupliqués')
     sortie = Path(sortie)
     sortie.mkdir(parents=True, exist_ok=False)
@@ -156,7 +157,7 @@ def campagne(
 
 def arguments_communs(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--sortie', type=Path, help='Nouveau dossier de résultats (ne doit pas exister)')
-    parser.add_argument('--algorithme', choices=('vns', 'tabou', 'les-deux'), default='les-deux')
+    parser.add_argument('--algorithme', choices=('vns', 'tabou', 'hybride', 'les-deux', 'tous'), default='les-deux')
     parser.add_argument('--duree', type=float, help='Budget temporel par recherche (10 s par défaut sans --propositions)')
     parser.add_argument('--duree-initialisation', type=float,
                         help='Budget coopératif de construction initiale par instance (secondes)')
@@ -171,6 +172,9 @@ def arguments_communs(parser: argparse.ArgumentParser) -> None:
                         help='Limiter les recherches aux quatre voisinages historiques')
     parser.add_argument('--ordre-vnd-fixe', action='store_true',
                         help='Désactiver les permutations aléatoires de la VND')
+    parser.add_argument('--strategie-hybride', choices=STRATEGIES_HYBRIDES, default='alternance')
+    parser.add_argument('--cycles-hybrides', type=int, default=2,
+                        help='Nombre de couples VNS/tabou pour la stratégie alternance')
     parser.add_argument('--sans-ros', action='store_true')
 
 
@@ -181,13 +185,15 @@ def configuration(args: argparse.Namespace) -> ConfigurationRecherche:
         max_evaluations_locales=args.evaluations_locales, tentatives_vns=args.tentatives_vns,
         tentatives_tabou=args.tentatives_tabou, duree_tabou=args.duree_tabou,
         taille_bloc=args.taille_bloc, voisinages_etendus=not args.voisinages_classiques,
-        ordre_vnd_fixe=args.ordre_vnd_fixe)
+        ordre_vnd_fixe=args.ordre_vnd_fixe, strategie_hybride=args.strategie_hybride,
+        cycles_hybrides=args.cycles_hybrides)
 
 
 def lancer(
     args: argparse.Namespace, instances: Iterable[Path], graines: Iterable[int], prefixe: str
 ) -> int:
-    algorithmes = ('vns', 'tabou') if args.algorithme == 'les-deux' else (args.algorithme,)
+    algorithmes = {'les-deux': ('vns', 'tabou'), 'tous': ('vns', 'tabou', 'hybride')}.get(
+        args.algorithme, (args.algorithme,))
     sortie = args.sortie or Path('Resultats') / (prefixe+'_'+datetime.now().strftime('%Y%m%d_%H%M%S_%f'))
     config = configuration(args)
     try:

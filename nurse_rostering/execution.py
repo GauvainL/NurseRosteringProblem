@@ -7,6 +7,7 @@ from .contraintes import est_solution_faisable, fonction_objective
 from .suivi_recherche import StatistiquesRecherche
 from .vns import vns
 from .tabou import recherche_tabou
+from .hybride import STRATEGIES_HYBRIDES, recherche_hybride
 
 
 @dataclass(frozen=True)
@@ -21,8 +22,12 @@ class ConfigurationRecherche:
     taille_bloc: int = 2
     voisinages_etendus: bool = True
     ordre_vnd_fixe: bool = False
+    strategie_hybride: str = "alternance"
+    cycles_hybrides: int = 2
 
     def __post_init__(self) -> None:
+        if self.strategie_hybride not in STRATEGIES_HYBRIDES or type(self.cycles_hybrides) is not int or self.cycles_hybrides < 1:
+            raise ValueError("Configuration hybride invalide")
         if self.duree_max is not None and (not isfinite(self.duree_max) or self.duree_max < 0):
             raise ValueError('Durée maximale invalide')
         if self.max_propositions is not None and self.max_propositions < 0:
@@ -46,7 +51,7 @@ def executer_recherche(initiale: Solution, modele: Modele, algorithme: str,
     La copie protège la solution commune, même si une future méthode la modifie.
     Le résultat est vérifié indépendamment des caches d’évaluation.
     """
-    if algorithme not in ('vns', 'tabou'):
+    if algorithme not in ('vns', 'tabou', 'hybride'):
         raise ValueError(f'Algorithme inconnu : {algorithme}')
     if not est_solution_faisable(initiale, modele):
         raise ValueError('Solution initiale infaisable')
@@ -61,9 +66,16 @@ def executer_recherche(initiale: Solution, modele: Modele, algorithme: str,
     if algorithme == 'vns':
         solution = vns(depart, modele, max_evaluations_locales=config.max_evaluations_locales,
                        max_tentatives=config.tentatives_vns, ordre_vnd_fixe=config.ordre_vnd_fixe, **params)
-    else:
+    elif algorithme == 'tabou':
         solution = recherche_tabou(depart, modele, duree_tabou=config.duree_tabou,
                                    max_tentatives=config.tentatives_tabou, **params)
+    else:
+        solution = recherche_hybride(
+            depart, modele, strategie=config.strategie_hybride, cycles=config.cycles_hybrides,
+            max_evaluations_locales=config.max_evaluations_locales,
+            tentatives_vns=config.tentatives_vns, tentatives_tabou=config.tentatives_tabou,
+            duree_tabou=config.duree_tabou, ordre_vnd_fixe=config.ordre_vnd_fixe, **params,
+        )
     duree = perf_counter() - debut
     if not est_solution_faisable(solution, modele):
         raise RuntimeError('Solution finale infaisable')
