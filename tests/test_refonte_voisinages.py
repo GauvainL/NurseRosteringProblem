@@ -1,18 +1,16 @@
 """Régression des familles de mouvements, de l'ordre et des budgets."""
-import argparse
 import unittest
 from random import Random
 from unittest.mock import patch
 
 from nurse_rostering.contraintes import est_solution_faisable, fonction_objective
 from nurse_rostering.evaluation import EtatRecherche
-from nurse_rostering.experimentations import arguments_communs, configuration
-from nurse_rostering.execution import executer_recherche
-from nurse_rostering.metaheuristiques import voisinages, echantillon_evalue, echantillon_voisins
+from nurse_rostering.execution import ConfigurationRecherche, executer_recherche
+from nurse_rostering.echantillonnage import echantillon_evalue, echantillon_voisins
 from nurse_rostering.objets import Employe, Modele, Poste, Solution
 from nurse_rostering.recherche_locale import recherche_locale
 from nurse_rostering.suivi_recherche import ControleRecherche, StatistiquesRecherche
-from nurse_rostering.voisinages import Changement, FamilleVoisinage, Mouvement
+from nurse_rostering.voisinages import Changement, FamilleVoisinage, Mouvement, familles_voisinages
 from nurse_rostering.vns import vns
 from nurse_rostering.tabou import recherche_tabou
 
@@ -31,9 +29,9 @@ class TestsRefonteVoisinages(unittest.TestCase):
         m.P[0].u_j[2:4] = [1, 1]
         s = Solution.vide(m)
         # Un jour de travail isolé au milieu de l'horizon est interdit.
-        classiques = recherche_locale(s, m, voisinages(etendus=False))
+        classiques = recherche_locale(s, m, familles_voisinages(etendus=False))
         self.assertEqual(classiques, s)
-        etendu = recherche_locale(s, m, voisinages())
+        etendu = recherche_locale(s, m, familles_voisinages())
         self.assertEqual(etendu.affectations[0], [None, None, 0, 0, None, None, None])
         self.assertEqual(fonction_objective(etendu, m), 0)
         self.assertTrue(est_solution_faisable(etendu, m))
@@ -51,8 +49,8 @@ class TestsRefonteVoisinages(unittest.TestCase):
         s = Solution([[None, 0, 0, None, None, None, None]])
         self.assertTrue(est_solution_faisable(s, m))
         # Les quatre voisinages ne peuvent déplacer le bloc entier vers sa cible.
-        self.assertGreater(fonction_objective(recherche_locale(s, m, voisinages(etendus=False)), m), 0)
-        r = recherche_locale(s, m, voisinages())
+        self.assertGreater(fonction_objective(recherche_locale(s, m, familles_voisinages(etendus=False)), m), 0)
+        r = recherche_locale(s, m, familles_voisinages())
         self.assertEqual(r.affectations[0], [None, None, None, None, 0, 0, None])
         self.assertEqual(fonction_objective(r, m), 0)
         self.assertTrue(est_solution_faisable(r, m))
@@ -67,7 +65,7 @@ class TestsRefonteVoisinages(unittest.TestCase):
         m = modele_test(3)
         s = Solution([[None, 0, 1, None, None, 0, 1],
                       [1, 0, None, 1, 0, None, None], [None]*7])
-        for famille in voisinages():
+        for famille in familles_voisinages():
             with self.subTest(famille=famille.nom):
                 normal = [frozenset(mv.changements) for mv in famille(s, m)]
                 permute = [frozenset(mv.changements) for mv in famille.propositions(s, m, Random(5))
@@ -142,12 +140,11 @@ class TestsRefonteVoisinages(unittest.TestCase):
         m = modele_test(2)
         m.P[0].u_j = [1]*7
         s = Solution.vide(m)
-        parser = argparse.ArgumentParser()
-        arguments_communs(parser)
-        for options in ([], ['--voisinages-classiques', '--ordre-vnd-fixe']):
-            config = configuration(parser.parse_args(['--propositions', '300', *options]))
-            self.assertEqual(config.voisinages_etendus, not options)
-            self.assertEqual(config.ordre_vnd_fixe, bool(options))
+        for etendus, fixe in ((True, False), (False, True)):
+            config = ConfigurationRecherche(duree_max=None, max_propositions=300,
+                                             voisinages_etendus=etendus, ordre_vnd_fixe=fixe)
+            self.assertEqual(config.voisinages_etendus, etendus)
+            self.assertEqual(config.ordre_vnd_fixe, fixe)
             for algo in ('vns', 'tabou'):
                 a, sa, _ = executer_recherche(s, m, algo, 5, config)
                 b, sb, _ = executer_recherche(s, m, algo, 5, config)

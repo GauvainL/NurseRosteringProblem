@@ -66,6 +66,42 @@ class TestsExperimentations(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 campagne([INSTANCE],sortie,[1],('vns',),self.config,constructeur=construire)
 
+    def test_rotation_et_meilleure_graine(self):
+        """Les trois méthodes occupent successivement chaque position."""
+        with tempfile.TemporaryDirectory() as d:
+            sortie = Path(d) / 'campagne'
+            algos = ('vns', 'tabou', 'hybride')
+            self.assertEqual(campagne([INSTANCE], sortie, [4, 2, 8], algos,
+                                      self.config, constructeur=initiale_test), 0)
+            rs = lire_csv(sortie / 'resultats.csv')
+            self.assertEqual([r['algorithme'] for r in rs],
+                             list(algos + algos[1:] + algos[:1] + algos[2:] + algos[:2]))
+            self.assertEqual(len({r['sha256_initiale'] for r in rs}), 1)
+            synthese, paires = analyser(sortie)
+            self.assertEqual(len(paires), 9)
+            for ligne in synthese:
+                meilleur = min((r for r in rs if r['algorithme'] == ligne['algorithme']),
+                               key=lambda r: (int(r['cout_final']), int(r['graine'])))
+                self.assertEqual(ligne['meilleure_graine'], int(meilleur['graine']))
+                self.assertEqual(ligne['minimum'], int(meilleur['cout_final']))
+                self.assertEqual(ligne['meilleure_solution_ros'], meilleur['solution_ros'])
+                self.assertTrue((sortie / ligne['meilleure_solution_ros']).is_file())
+
+    def test_paires_et_egalites(self):
+        """Même structure CSV brute que les anciennes campagnes."""
+        base = dict(instance='Instance1', graine='42', statut='ok', sha256='x',
+                    sha256_initiale='y', cout_initial='100', amelioration_pct='50',
+                    recherche_s='1', propositions='100')
+        lignes = [dict(base, algorithme=a, cout_final=c) for a, c in
+                  (('vns', '50'), ('tabou', '50'), ('hybride', '40'))]
+        _, paires = synthetiser(lignes)
+        self.assertEqual([p['gagnant'] for p in paires], ['egalite', 'hybride', 'hybride'])
+        lignes[1]['statut'] = 'erreur_recherche'
+        self.assertEqual(len(synthetiser(lignes)[1]), 1)
+        lignes[2]['sha256_initiale'] = 'autre'
+        with self.assertRaises(ValueError):
+            synthetiser(lignes)
+
     def test_echec_initialisation(self):
         with tempfile.TemporaryDirectory() as d:
             sortie=Path(d)/'echec'

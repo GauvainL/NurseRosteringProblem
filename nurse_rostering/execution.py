@@ -1,4 +1,4 @@
-"""Exécution commune : mêmes conditions de départ et contrôles pour les deux méthodes."""
+"""Exécution commune : conditions de départ et contrôles identiques pour chaque méthode."""
 from dataclasses import dataclass
 from math import isfinite
 from time import perf_counter
@@ -11,7 +11,6 @@ from .hybride import STRATEGIES_HYBRIDES, recherche_hybride
 
 
 ALGORITHMES = ("vns", "tabou", "hybride")
-GROUPES_ALGORITHMES = {"les-deux": ALGORITHMES[:2], "tous": ALGORITHMES}
 
 
 @dataclass(frozen=True)

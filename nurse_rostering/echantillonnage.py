@@ -9,21 +9,8 @@ from .voisinages import (
     FamilleVoisinage,
     Mouvement,
     candidat_faisable,
-    echanges_jours_employe as echanges_jours_employe,  # Compatibilité historique.
     familles_voisinages,
 )
-
-
-def voisinages(taille_bloc: int = 2, *, etendus: bool = True) -> tuple[FamilleVoisinage, ...]:
-    return familles_voisinages(taille_bloc, etendus=etendus)
-
-
-def mouvement_aleatoire(solution: Solution, modele: Modele, k: int, rng: Random,
-                        taille_bloc: int = 2) -> Mouvement | None:
-    familles = voisinages(taille_bloc)
-    if not 0 <= k < len(familles):
-        raise ValueError('Voisinage invalide')
-    return familles[k].tirer(solution, modele, rng)
 
 
 def _tirages_distincts(
@@ -56,9 +43,9 @@ def _tirages_distincts(
 def echantillon_voisins(solution: Solution, modele: Modele, rng: Random,
                         max_tentatives: int, taille_bloc: int = 2,
                         k: int | None = None, *, etendus: bool = True) -> Iterator[tuple[Mouvement, Solution]]:
-    """Interface historique : retourne des copies faisables distinctes."""
+    """Évaluation de référence : retourne des copies faisables distinctes."""
     for m in _tirages_distincts(solution, modele, rng, max_tentatives,
-                                voisinages(taille_bloc, etendus=etendus), k):
+                                familles_voisinages(taille_bloc, etendus=etendus), k):
         candidat = candidat_faisable(solution, modele, m)
         if candidat is not None:
             yield m, candidat
@@ -70,7 +57,7 @@ def echantillon_evalue(etat: EtatRecherche, rng: Random, controle: ControleReche
                        ) -> Iterator[tuple[Mouvement, int]]:
     """Chaque tirage consomme une proposition, même nul, dupliqué ou infaisable."""
     if familles is None:
-        familles = voisinages(taille_bloc)
+        familles = familles_voisinages(taille_bloc)
     for m in _tirages_distincts(etat.solution, etat.modele, rng, max_tentatives,
                                 familles, k, controle):
         cout = controle.evaluer(etat, m)

@@ -3,8 +3,8 @@ from random import Random
 from .objets import Modele, Solution
 from .evaluation import EtatRecherche
 from .suivi_recherche import ControleRecherche, StatistiquesRecherche
-from .voisinages import Mouvement
-from .metaheuristiques import voisinages, echantillon_evalue
+from .voisinages import Mouvement, familles_voisinages
+from .echantillonnage import echantillon_evalue
 
 Attribut = tuple[int, int, int | None]  # (employé, jour, poste à rétablir)
 
@@ -36,7 +36,7 @@ def recherche_tabou(solution: Solution, modele: Modele, *, max_iterations: int =
     """Meilleur voisin admissible, sans copie pour chaque proposition."""
     if max_iterations < 0 or duree_tabou < 1 or max_tentatives < 1:
         raise ValueError('Budget ou durée tabou invalide')
-    familles = voisinages(taille_bloc, etendus=voisinages_etendus)
+    familles = familles_voisinages(taille_bloc, etendus=voisinages_etendus)
     controle = ControleRecherche(max_propositions, duree_max, statistiques)
     rng = Random(graine)
     courant = EtatRecherche(solution, modele)

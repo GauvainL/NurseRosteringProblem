@@ -6,8 +6,7 @@ from nurse_rostering.objets import Modele, Employe, Poste, Solution
 from nurse_rostering.contraintes import est_solution_faisable, fonction_objective
 from nurse_rostering.evaluation import EtatRecherche
 from nurse_rostering.suivi_recherche import StatistiquesRecherche
-from nurse_rostering.metaheuristiques import voisinages, mouvement_aleatoire
-from nurse_rostering.voisinages import Changement, Mouvement
+from nurse_rostering.voisinages import Changement, Mouvement, familles_voisinages
 from nurse_rostering.recherche_locale import recherche_locale
 from nurse_rostering.vns import vns
 from nurse_rostering.tabou import recherche_tabou
@@ -40,7 +39,7 @@ class TestsEvaluation(unittest.TestCase):
         etat = EtatRecherche(self.s, self.m)
         acceptes = rejetes = 0
         for i in range(3600):
-            mouvement = mouvement_aleatoire(etat.solution, self.m, i % 6, rng)
+            mouvement = familles_voisinages()[i % 6].tirer(etat.solution, self.m, rng)
             if mouvement is None:
                 continue
             cout, r = self.verifier_mouvement(etat, mouvement)

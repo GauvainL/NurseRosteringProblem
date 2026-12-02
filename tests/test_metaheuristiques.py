@@ -5,10 +5,9 @@ from nurse_rostering.lecture_ecriture import lire_donnees
 from random import Random
 from nurse_rostering.objets import Modele, Employe, Poste, Solution
 from nurse_rostering.contraintes import est_solution_faisable, fonction_objective
-from nurse_rostering.voisinages import Changement, Mouvement
+from nurse_rostering.voisinages import Changement, Mouvement, familles_voisinages, echanges_jours_employe
 from nurse_rostering.recherche_locale import recherche_locale
-from nurse_rostering.metaheuristiques import (voisinages, mouvement_aleatoire, echantillon_voisins,
-                               echanges_jours_employe)
+from nurse_rostering.echantillonnage import echantillon_voisins
 from nurse_rostering.vns import vns
 from nurse_rostering.tabou import recherche_tabou, memoriser, est_tabou, admissible
 
@@ -72,8 +71,8 @@ class TestsMetaheuristiques(unittest.TestCase):
         s = Solution([[0 if j == 0 else None for j in range(7)]])
         self.assertTrue(est_solution_faisable(s, self.m))
         # Les trois voisinages initiaux ne permettent aucun mouvement faisable.
-        self.assertEqual(recherche_locale(s, self.m), s)
-        self.assertEqual(fonction_objective(recherche_locale(s, self.m, voisinages()), self.m), 0)
+        self.assertEqual(recherche_locale(s, self.m, familles_voisinages()[:3]), s)
+        self.assertEqual(fonction_objective(recherche_locale(s, self.m), self.m), 0)
         for m in echanges_jours_employe(s, self.m):
             r = m.appliquer(s, self.m)
             self.assertEqual(sum(p is not None for p in r.affectations[0]), 1)
@@ -82,10 +81,10 @@ class TestsMetaheuristiques(unittest.TestCase):
         self.s.affectations[0][0] = 0
         self.s.affectations[1][1] = 0
         rng = Random(23)
-        for k, generateur in enumerate(voisinages()):
+        for generateur in familles_voisinages():
             possible = {frozenset(m.changements) for m in generateur(self.s, self.m)}
             for _ in range(100):
-                m = mouvement_aleatoire(self.s, self.m, k, rng)
+                m = generateur.tirer(self.s, self.m, rng)
                 if m is not None:
                     self.assertIn(frozenset(m.changements), possible)
         vus = set()

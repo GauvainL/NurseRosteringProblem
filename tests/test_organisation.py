@@ -32,25 +32,19 @@ class TestsOrganisation(unittest.TestCase):
             "assert nurse_rostering.Solution is Solution",
         )
 
-    def test_scripts_historiques(self) -> None:
-        for script, option in (
-            ("main.py", "resoudre"),
-            ("experimentations.py", "--graines"),
-            ("analyse_resultats.py", "--graphiques"),
-        ):
-            with self.subTest(script=script):
-                resultat = self.executer(script, "--help")
-                self.assertIn(option, resultat.stdout)
+    def test_script_principal(self) -> None:
+        resultat = self.executer("main.py", "--help")
+        for commande in ("resoudre", "comparer", "analyser"):
+            self.assertIn(commande, resultat.stdout)
+        for fichier in ("experimentations.py", "analyse_resultats.py", "configuration.exemple.toml"):
+            self.assertFalse((RACINE / fichier).exists())
 
     def test_module_executable(self) -> None:
-        for module, option in (
-            ("nurse_rostering", "comparer"),
-            ("nurse_rostering.experimentations", "--instances"),
-            ("nurse_rostering.analyse_resultats", "--graphiques"),
-        ):
-            with self.subTest(module=module):
-                resultat = self.executer("-m", module, "--help")
-                self.assertIn(option, resultat.stdout)
+        principal = self.executer("main.py", "comparer", "--help")
+        module = self.executer("-m", "nurse_rostering", "comparer", "--help")
+        self.assertEqual(principal.stdout, module.stdout)
+        self.assertNotIn("--config", module.stdout)
+        self.assertIn("--graines", module.stdout)
 
 
 if __name__ == "__main__":

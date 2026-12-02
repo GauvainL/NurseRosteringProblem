@@ -25,11 +25,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Installer le package et ses dépendances
-        run: python -m pip install -e ".[solveur,graphiques,dev]"
+        run: python -m pip install -e ".[dev]"
       - name: Vérifier les dépendances natives
         run: python -c "import pychoco, matplotlib; print(pychoco.Model())"
       - name: Vérification statique minimale
-        run: ruff check nurse_rostering tests main.py experimentations.py analyse_resultats.py
+        run: ruff check nurse_rostering tests main.py
       - name: Tests unitaires et intégration
         run: python -m unittest discover -v
       - name: Vérification de bout en bout avec PyChoco

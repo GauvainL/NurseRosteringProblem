@@ -195,5 +195,3 @@ def sauvegarder_solution_ros(
 
     with open(output_name, "w", encoding="utf-8") as f:
         f.write(pretty_xml)
-
-    print(f"Solution sauvegardée avec succès dans : {output_name}")

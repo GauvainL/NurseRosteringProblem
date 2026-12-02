@@ -1,14 +1,13 @@
 """Budgets, enchaînement, reproductibilité et intégration de l'hybride."""
-import argparse
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from nurse_rostering.analyse_resultats import analyser, lire_csv, comparer_hybride
+from nurse_rostering.analyse_resultats import analyser, lire_csv, synthetiser
 from nurse_rostering.contraintes import est_solution_faisable, fonction_objective
 from nurse_rostering.execution import ConfigurationRecherche, executer_recherche
-from nurse_rostering.experimentations import arguments_communs, configuration, campagne
+from nurse_rostering.experimentations import campagne
 from nurse_rostering.hybride import STRATEGIES_HYBRIDES, recherche_hybride
 from nurse_rostering.lecture_ecriture import lire_donnees
 from nurse_rostering.suivi_recherche import StatistiquesRecherche
@@ -95,10 +94,10 @@ class TestsHybride(unittest.TestCase):
                    {'max_propositions':-1},{'duree_max':-1},{'taille_bloc':1}):
             with self.assertRaises(ValueError):
                 recherche_hybride(self.s,self.m,**kw)
-        p = argparse.ArgumentParser()
-        arguments_communs(p)
-        args = p.parse_args(['--algorithme','tous','--strategie-hybride','tabou-vns','--cycles-hybrides','3'])
-        c = configuration(args)
+        for kw in ({'strategie_hybride': 'inconnue'}, {'cycles_hybrides': 0}):
+            with self.assertRaises(ValueError):
+                ConfigurationRecherche(**kw)
+        c = ConfigurationRecherche(strategie_hybride='tabou-vns', cycles_hybrides=3)
         self.assertEqual(c.strategie_hybride,'tabou-vns')
         self.assertEqual(c.cycles_hybrides,3)
 
@@ -122,9 +121,11 @@ class TestsHybride(unittest.TestCase):
             self.assertTrue((sortie/'solutions'/'Instance1'/'hybride_42.ros').is_file())
             synthese,paires = analyser(sortie)
             self.assertEqual(len(synthese),3)
-            self.assertEqual(len(paires),1)
-            self.assertEqual(len(lire_csv(sortie/'analyse'/'comparaisons_hybrides.csv')),2)
+            self.assertEqual(len(paires),3)
+            self.assertEqual(len(lire_csv(sortie/'analyse'/'comparaisons_appariees.csv')),3)
+            self.assertEqual({(p['algorithme_a'], p['algorithme_b']) for p in paires},
+                             {('vns','tabou'), ('vns','hybride'), ('tabou','hybride')})
             self.assertIn('Paires complètes : 1/1',(sortie/'analyse'/'bilan.txt').read_text(encoding='utf-8'))
-            self.assertEqual(len(comparer_hybride([r for r in lignes if r['algorithme']!='vns'])),1)
+            self.assertEqual(len(synthetiser([r for r in lignes if r['algorithme']!='vns'])[1]),1)
             lignes[-1]['sha256_initiale']='different'
-            with self.assertRaises(ValueError): comparer_hybride(lignes)
+            with self.assertRaises(ValueError): synthetiser(lignes)

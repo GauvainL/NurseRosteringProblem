@@ -8,17 +8,13 @@ version = "0.1.0"
 description = "Construction et optimisation de plannings par PyChoco, VNS et recherche tabou"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["pychoco==0.4.0", "matplotlib>=3.8,<4"]
 
 [project.optional-dependencies]
-solveur = ["pychoco==0.4.0"]
-graphiques = ["matplotlib>=3.8,<4"]
 dev = ["ruff==0.15.15"]
 
 [project.scripts]
 nrp = "nurse_rostering.cli:main"
-nrp-experimentations = "nurse_rostering.experimentations:main"
-nrp-analyse = "nurse_rostering.analyse_resultats:main"
 
 [tool.setuptools.packages.find]
 include = ["nurse_rostering", "nurse_rostering.*"]

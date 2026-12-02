@@ -1,4 +1,4 @@
-"""Sélections, configuration et intégration de l'interface unifiée."""
+"""Sélections, budgets et intégration de l’interface unique."""
 
 import argparse
 import contextlib
@@ -41,27 +41,19 @@ class TestsCLI(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.selection_algorithmes(token)
 
-    def test_configuration_et_priorites(self):
-        args = argparse.Namespace(config=None, duree=None, propositions=None)
-        self.assertEqual(cli.lire_configuration(args).duree_max, 10)
-        with tempfile.TemporaryDirectory() as d:
-            args.config = Path(d)/'reglages.toml'
-            args.config.write_text('[recherche]\nmax_propositions=20\ncycles_hybrides=5\n', encoding='utf-8')
-            config = cli.lire_configuration(args)
-            self.assertIsNone(config.duree_max)
-            self.assertEqual(config.max_propositions, 20)
-            self.assertEqual(config.cycles_hybrides, 5)
-            args.duree = 3
-            config = cli.lire_configuration(args)
-            self.assertEqual(config.duree_max, 3)
-            self.assertIsNone(config.max_propositions)
-            args.propositions = 12
-            self.assertEqual(cli.lire_configuration(args).max_propositions, 12)
-            for contenu in ('[recherche]\nunknown=2', '[recherche]\ncycles_hybrides=true',
-                            '[recherche]\ncycles_hybrides=0', '[autre]\nabc=1'):
-                args.config.write_text(contenu, encoding='utf-8')
-                with self.assertRaises(ValueError):
-                    cli.lire_configuration(args)
+    def test_budgets(self):
+        for duree, propositions, attendu in (
+            (None, None, (10.0, None)),
+            (3.0, None, (3.0, None)),
+            (None, 20, (None, 20)),
+            (3.0, 20, (3.0, 20)),
+        ):
+            config = cli.configuration(argparse.Namespace(duree=duree, propositions=propositions))
+            self.assertEqual((config.duree_max, config.max_propositions), attendu)
+            self.assertEqual(config.cycles_hybrides, 2)
+        for duree, propositions in ((-1, None), (None, -1), (float('nan'), None)):
+            with self.assertRaises(ValueError):
+                cli.configuration(argparse.Namespace(duree=duree, propositions=propositions))
 
     @unittest.skipUnless(INSTANCE.exists(), 'Instance1 absente')
     def test_defauts_et_campagne(self):
@@ -86,18 +78,17 @@ class TestsCLI(unittest.TestCase):
             self.assertEqual({r['graine'] for r in lignes},set(map(str,range(5))))
             self.assertEqual(len({r['sha256_initiale'] for r in lignes}),1)
             self.assertTrue(all((b/r['solution_ros']).is_file() for r in lignes))
-            self.assertEqual(len(lire_csv(b/'analyse'/'comparaisons_hybrides.csv')),10)
+            self.assertEqual(len(lire_csv(b/'analyse'/'comparaisons_appariees.csv')),15)
             self.assertEqual(cli.main(['analyser',str(b)]),0)
             self.assertEqual(len(list(b.glob('analyse*'))),2)
 
     @unittest.skipUnless(INSTANCE.exists(), 'Instance1 absente')
-    def test_erreurs_et_compatibilite(self):
-        with patch('nurse_rostering.cli.main_historique',return_value=0) as ancien:
-            self.assertEqual(cli.main([str(INSTANCE),'--duree','2']),0)
-            ancien.assert_called_once_with([str(INSTANCE),'--duree','2'])
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
-            cli.main(['resoudre','25'])
-        self.assertEqual(exc.exception.code,2)
+    def test_erreurs_et_suppression_interfaces_historiques(self):
+        for args in (['resoudre', '25'], [str(INSTANCE), '--duree', '2'],
+                     ['resoudre', '1', '--config', 'reglages.toml']):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+                cli.main(args)
+            self.assertEqual(exc.exception.code, 2)
 
     @unittest.skipUnless(INSTANCE.exists(), 'Instance1 absente')
     def test_echec_partiel_analyse(self):

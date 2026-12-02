@@ -1,4 +1,4 @@
-"""Point d’entrée unifié ; les anciennes commandes restent acceptées."""
+"""Point d’entrée : python main.py."""
 
 from nurse_rostering.cli import main
 

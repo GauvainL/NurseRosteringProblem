@@ -4,7 +4,8 @@ from .objets import Modele, Solution
 from .evaluation import EtatRecherche
 from .suivi_recherche import ControleRecherche, StatistiquesRecherche
 from .recherche_locale import descente
-from .metaheuristiques import voisinages, echantillon_evalue
+from .echantillonnage import echantillon_evalue
+from .voisinages import familles_voisinages
 
 
 def vns(solution: Solution, modele: Modele, *, max_iterations: int = 100,
@@ -18,7 +19,7 @@ def vns(solution: Solution, modele: Modele, *, max_iterations: int = 100,
         raise ValueError('Budget invalide')
     if max_evaluations_locales is not None and max_evaluations_locales < 0:
         raise ValueError('Budget local négatif')
-    familles = voisinages(taille_bloc, etendus=voisinages_etendus)
+    familles = familles_voisinages(taille_bloc, etendus=voisinages_etendus)
     controle = ControleRecherche(max_propositions, duree_max, statistiques)
     meilleur = EtatRecherche(solution, modele)
     controle.initialiser(meilleur.cout)
