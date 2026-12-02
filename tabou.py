@@ -1,9 +1,10 @@
 """Recherche tabou à mémoire d'attributs et critère d'aspiration."""
 from random import Random
 from objets import Modele, Solution
-from contraintes import est_solution_faisable, fonction_objective
+from evaluation import EtatRecherche
+from suivi_recherche import ControleRecherche
 from voisinages import Mouvement
-from metaheuristiques import voisinages, echantillon_voisins
+from metaheuristiques import voisinages, echantillon_evalue
 
 Attribut = tuple[int, int, int | None]  # (employé, jour, poste à rétablir)
 
@@ -29,38 +30,37 @@ def admissible(mouvement: Mouvement, memoire: dict[Attribut, int], iteration: in
 
 def recherche_tabou(solution: Solution, modele: Modele, *, max_iterations: int = 100,
                     duree_tabou: int = 7, max_tentatives: int = 300,
-                    taille_bloc: int = 2, graine: int | None = None) -> Solution:
-    """Choisit le meilleur voisin admissible de chaque échantillon.
-
-    Accepte aussi des mouvements dégradants. Conserve séparément le record.
-    Si aucun voisin admissible n'est échantillonné, le tour est consommé
-    sans déplacement, laissant expirer les interdictions.
-    """
+                    taille_bloc: int = 2, graine: int | None = None,
+                    max_propositions: int | None = None, duree_max: float | None = None,
+                    statistiques=None) -> Solution:
+    """Meilleur voisin admissible, sans copie pour chaque proposition."""
     if max_iterations < 0 or duree_tabou < 1 or max_tentatives < 1:
         raise ValueError('Budget ou durée tabou invalide')
-    voisinages(taille_bloc)  # validation commune
-    if not est_solution_faisable(solution, modele):
-        raise ValueError('Solution initiale infaisable')
+    voisinages(taille_bloc)
+    controle = ControleRecherche(max_propositions, duree_max, statistiques)
     rng = Random(graine)
-    courant = solution.copie()
-    meilleur = courant
-    meilleur_cout = fonction_objective(courant, modele)
+    courant = EtatRecherche(solution, modele)
+    meilleur = courant.solution.copie()
+    meilleur_cout = courant.cout
+    controle.initialiser(meilleur_cout)
     memoire: dict[Attribut, int] = {}
     for iteration in range(max_iterations):
-        if meilleur_cout == 0:
+        if meilleur_cout == 0 or controle.arrete():
             break
+        controle.stats.iterations += 1
         memoire = {a: fin for a, fin in memoire.items() if fin > iteration}
         choix = None
-        for m, candidat in echantillon_voisins(courant, modele, rng, max_tentatives,
-                                                taille_bloc):
-            cout = fonction_objective(candidat, modele)
+        for m, cout in echantillon_evalue(courant, rng, controle, max_tentatives, taille_bloc):
             if admissible(m, memoire, iteration, cout, meilleur_cout):
                 if choix is None or cout < choix[0]:
-                    choix = (cout, m, candidat)
+                    choix = (cout, m)
         if choix is None:
             continue
-        cout, m, courant = choix
+        cout, m = choix
+        courant.accepter(m)
         memoriser(m, memoire, iteration, duree_tabou)
         if cout < meilleur_cout:
-            meilleur, meilleur_cout = courant, cout
+            meilleur, meilleur_cout = courant.solution.copie(), cout
+            controle.observer(cout)
+    controle.terminer(meilleur_cout, 'iterations')
     return meilleur

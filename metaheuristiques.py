@@ -93,3 +93,25 @@ def echantillon_voisins(solution: Solution, modele: Modele, rng: Random,
         candidat = candidat_faisable(solution, modele, m)
         if candidat is not None:
             yield m, candidat
+
+
+def echantillon_evalue(etat, rng, controle, max_tentatives, taille_bloc=2, k=None):
+    """Version incrémentale : produit (mouvement, coût), sans copier le planning.
+
+    Chaque tirage compte, même s'il est vide, dupliqué ou infaisable.
+    L'état ne doit pas être modifié pendant la consommation du générateur.
+    """
+    vus = set()
+    for _ in range(max_tentatives):
+        if not controle.proposer():
+            return
+        m = mouvement_aleatoire(etat.solution, etat.modele,
+                                rng.randrange(4) if k is None else k, rng, taille_bloc)
+        cle = frozenset(m.changements) if m is not None else None
+        if not cle or cle in vus:
+            controle.stats.nuls_ou_doublons += 1
+            continue
+        vus.add(cle)
+        cout = controle.evaluer(etat, m)
+        if cout is not None:
+            yield m, cout

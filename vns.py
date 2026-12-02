@@ -1,48 +1,46 @@
-"""VNS générale : perturbation aléatoire, VND, changement de voisinage."""
+"""VNS générale, avec budget global partagé entre perturbation et VND."""
 from random import Random
 from objets import Modele, Solution
-from contraintes import est_solution_faisable, fonction_objective
-from recherche_locale import recherche_locale
-from metaheuristiques import voisinages, echantillon_voisins
+from evaluation import EtatRecherche
+from suivi_recherche import ControleRecherche
+from recherche_locale import _descente
+from metaheuristiques import voisinages, echantillon_evalue
 
 
 def vns(solution: Solution, modele: Modele, *, max_iterations: int = 100,
         max_evaluations_locales: int | None = 500, max_tentatives: int = 100,
-        taille_bloc: int = 2, graine: int | None = None) -> Solution:
-    """Retourne le meilleur planning rencontré, sans modifier l'entrée.
-
-    Une itération correspond à une tentative de perturbation dans N_k,
-    suivie d'une VND si un voisin faisable est trouvé. Après amélioration,
-    revient à N1 ; sinon passe à N_{k+1}, cycliquement.
-    La VND initiale est incluse sauf si max_iterations vaut zéro.
-    max_evaluations_locales borne chaque VND (voisins faisables évalués).
-    """
+        taille_bloc: int = 2, graine: int | None = None,
+        max_propositions: int | None = None, duree_max: float | None = None,
+        statistiques=None) -> Solution:
+    """Retourne le meilleur planning. Le budget global inclut la VND initiale."""
     if max_iterations < 0 or max_tentatives < 1:
         raise ValueError('Budget invalide')
     if max_evaluations_locales is not None and max_evaluations_locales < 0:
         raise ValueError('Budget local négatif')
     familles = voisinages(taille_bloc)
-    if not est_solution_faisable(solution, modele):
-        raise ValueError('Solution initiale infaisable')
-    meilleur = solution.copie()
-    if max_iterations == 0:
-        return meilleur
+    controle = ControleRecherche(max_propositions, duree_max, statistiques)
+    meilleur = EtatRecherche(solution, modele)
+    controle.initialiser(meilleur.cout)
     rng = Random(graine)
-    meilleur = recherche_locale(meilleur, modele, familles, max_evaluations_locales)
-    cout = fonction_objective(meilleur, modele)
+    if max_iterations:
+        _descente(meilleur, familles, controle, max_evaluations_locales)
     k = 0
     for _ in range(max_iterations):
-        if cout == 0:
+        if meilleur.cout == 0 or controle.arrete():
             break
-        tirage = next(echantillon_voisins(meilleur, modele, rng, max_tentatives,
+        controle.stats.iterations += 1
+        tirage = next(echantillon_evalue(meilleur, rng, controle, max_tentatives,
                                           taille_bloc, k), None)
         if tirage is not None:
-            _, perturbe = tirage
-            candidat = recherche_locale(perturbe, modele, familles, max_evaluations_locales)
-            valeur = fonction_objective(candidat, modele)
-            if valeur < cout:
-                meilleur, cout = candidat, valeur
+            mouvement, _ = tirage
+            candidat = meilleur.copie()
+            candidat.accepter(mouvement)
+            controle.observer(candidat.cout)
+            _descente(candidat, familles, controle, max_evaluations_locales)
+            if candidat.cout < meilleur.cout:
+                meilleur = candidat
                 k = 0
                 continue
         k = (k + 1) % len(familles)
-    return meilleur
+    controle.terminer(meilleur.cout, 'iterations')
+    return meilleur.solution
