@@ -76,6 +76,19 @@ class TestsExperimentations(unittest.TestCase):
             self.assertEqual(paires,[])
             self.assertTrue(all(r['succes']==0 for r in synthese))
 
+    def test_limite_initialisation(self):
+        def construire(m, *, duree_max):
+            self.assertEqual(duree_max, 0.5)
+            raise TimeoutError('budget')
+        with tempfile.TemporaryDirectory() as d:
+            sortie=Path(d)/'limite'
+            self.assertEqual(campagne([INSTANCE],sortie,[0],('vns','tabou'),self.config,
+                                      constructeur=construire,duree_initialisation_max=0.5),2)
+            self.assertTrue(all(r['statut']=='limite_initialisation' and not r['cout_final']
+                                for r in lire_csv(sortie/'resultats.csv')))
+            self.assertEqual(json.loads((sortie/'configuration.json').read_text())['duree_initialisation_max'],0.5)
+            self.assertEqual(analyser(sortie)[1],[])
+
     def test_echec_recherche_et_paire_incomplete(self):
         with tempfile.TemporaryDirectory() as d:
             sortie=Path(d)/'echec'

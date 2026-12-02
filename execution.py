@@ -31,10 +31,10 @@ class ConfigurationRecherche:
             raise ValueError('Paramètres des voisinages ou de la mémoire invalides')
 
 
-def construire_initiale(modele: Modele) -> Solution | None:
+def construire_initiale(modele: Modele, *, duree_max: float | None = None) -> Solution | None:
     # Import différé : l’analyse et les tests sans solveur restent utilisables.
     from choco import construire_solution_faisable
-    return construire_solution_faisable(modele)
+    return construire_solution_faisable(modele, duree_max=duree_max)
 
 
 def executer_recherche(initiale: Solution, modele: Modele, algorithme: str,

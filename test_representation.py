@@ -128,30 +128,19 @@ class TestsRepresentation(unittest.TestCase):
         module = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {'pychoco': SimpleNamespace(Model=object)}):
             spec.loader.exec_module(module)
-        m = modele_test()
-        s = Solution.vide(m)
-        s.affectations[0][0] = 0
-        def variables(sol):
-            return [[[SimpleNamespace(get_lb=lambda v=v: v, get_ub=lambda v=v: v,
-                                      get_value=lambda v=v: v)
-                      for e in range(len(m.E))
-                      for v in [int(sol.affectations[e][j] == p)]]
-                     for j in m.J] for p in range(len(m.P))]
-        x = variables(s)
-        self.assertEqual(module.recompleter_solution(m, x, []), s)
-        autre = s.copie()
-        autre.affectations[0][0] = 1
-        y = variables(autre)
-        with self.assertRaises(ValueError):
-            module.recompleter_solution(m, y, [], s, [(1,0,0)])
-        self.assertEqual(module.recompleter_solution(m, y, [], s, [(0,0,0),(1,0,0)]), autre)
-        x[1][0][0] = y[1][0][0]
-        with self.assertRaises(ValueError):
-            module.recompleter_solution(m, x, [])
+        def variable(v, borne=None):
+            return SimpleNamespace(get_lb=lambda: v,
+                                   get_ub=lambda: v if borne is None else borne,
+                                   get_value=lambda: v)
+        self.assertEqual(module._extraire_affectations([variable(0), variable(1), variable(2)], 2),
+                         [None, 0, 1])
+        for v in (variable(-1), variable(3), variable(True), variable(0, 1)):
+            with self.assertRaises(ValueError):
+                module._extraire_affectations([v], 2)
 
     @unittest.skipUnless(importlib.util.find_spec('pychoco'), 'PyChoco non installé')
     def test_integration_choco(self):
-        from choco import construire_solution_faisable, reparer_solution
+        from choco import construire_solution_faisable, reparer_solution, reparer_jours
         m = modele_test()
         m.E[0].t_min = 480
         s = construire_solution_faisable(m)
@@ -159,6 +148,10 @@ class TestsRepresentation(unittest.TestCase):
         self.assertTrue(est_solution_faisable(s, m))
         self.assertEqual(reparer_solution(m, s, []), s)
         r = reparer_solution(m, s, [(p,j,0) for p in range(len(m.P)) for j in m.J])
+        self.assertIsNotNone(r)
+        self.assertTrue(est_solution_faisable(r, m))
+        self.assertEqual(r.affectations[1], s.affectations[1])
+        r = reparer_jours(m, s, [(0,j) for j in m.J])
         self.assertIsNotNone(r)
         self.assertTrue(est_solution_faisable(r, m))
         self.assertEqual(r.affectations[1], s.affectations[1])

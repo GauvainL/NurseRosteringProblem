@@ -10,6 +10,7 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 from importlib.metadata import version, PackageNotFoundError
 from pathlib import Path
+from math import isfinite
 from time import perf_counter
 from contraintes import est_solution_faisable, fonction_objective
 from lecture_ecriture import lire_donnees, sauvegarder_solution_ros
@@ -39,12 +40,14 @@ def version_pychoco():
 
 
 def campagne(instances, sortie, graines, algorithmes, config, *, exporter=True,
-             constructeur=construire_initiale):
+             constructeur=construire_initiale, duree_initialisation_max=None):
     """Une initiale par instance, réutilisée pour toutes les graines et méthodes.
 
     Ne remplace jamais un dossier existant. Les échecs sont enregistrés, pas
     assimilés à des coûts nuls. Retourne le nombre d’exécutions en échec.
     """
+    if duree_initialisation_max is not None and (not isfinite(duree_initialisation_max) or duree_initialisation_max < 0):
+        raise ValueError("Budget d’initialisation invalide")
     instances = [Path(p) for p in instances]
     graines, algorithmes = tuple(graines), tuple(algorithmes)
     if not instances or not graines or not algorithmes:
@@ -62,6 +65,7 @@ def campagne(instances, sortie, graines, algorithmes, config, *, exporter=True,
         'pychoco': version_pychoco(), 'revision_git': revision_git(), 'exporter_ros': exporter,
         'constructeur': getattr(constructeur, '__name__', type(constructeur).__name__),
         'initialisation_commune': True, 'budget_inclut_initialisation': False,
+        'duree_initialisation_max': duree_initialisation_max,
         'format_sha256_initiale': 'json-affectations-ej-v1',
     }, ensure_ascii=False, indent=2), encoding='utf-8')
     echecs = 0
@@ -79,7 +83,8 @@ def campagne(instances, sortie, graines, algorithmes, config, *, exporter=True,
                 modele, staff, shifts = lire_donnees(str(chemin))
                 commun.update(employes=len(modele.E), jours=modele.h, postes=len(modele.P))
                 debut = perf_counter()
-                initiale = constructeur(modele)
+                initiale = (constructeur(modele) if duree_initialisation_max is None
+                            else constructeur(modele, duree_max=duree_initialisation_max))
                 commun['initialisation_s'] = perf_counter() - debut
                 if initiale is None:
                     statut_initial = 'aucune_solution_initiale'
@@ -93,7 +98,9 @@ def campagne(instances, sortie, graines, algorithmes, config, *, exporter=True,
             except Exception as exc:
                 if debut is not None:
                     commun.setdefault('initialisation_s', perf_counter() - debut)
-                statut_initial, erreur_initial = 'erreur_initialisation', f'{type(exc).__name__}: {exc}'
+                statut_initial = ('limite_initialisation' if isinstance(exc, TimeoutError)
+                                  else 'erreur_initialisation')
+                erreur_initial = f'{type(exc).__name__}: {exc}'
             for i, graine in enumerate(graines):
                 # Alterne l’ordre pour réduire le biais systématique de chauffe.
                 ordre = algorithmes if i % 2 == 0 else algorithmes[::-1]
@@ -136,6 +143,8 @@ def arguments_communs(parser):
     parser.add_argument('--sortie', type=Path, help='Nouveau dossier de résultats (ne doit pas exister)')
     parser.add_argument('--algorithme', choices=('vns', 'tabou', 'les-deux'), default='les-deux')
     parser.add_argument('--duree', type=float, help='Budget temporel par recherche (10 s par défaut sans --propositions)')
+    parser.add_argument('--duree-initialisation', type=float,
+                        help='Budget coopératif de construction initiale par instance (secondes)')
     parser.add_argument('--propositions', type=int, help='Budget global de propositions par recherche')
     parser.add_argument('--iterations', type=int, default=1_000_000)
     parser.add_argument('--evaluations-locales', type=int, default=500)
@@ -163,7 +172,8 @@ def lancer(args, instances, graines, prefixe):
         import choco  # Vérification avant de lancer une campagne entière.
     except ImportError as exc:
         raise ValueError(f'PyChoco indisponible : {exc}. Installer pychoco dans cet environnement Python.') from exc
-    echecs = campagne(instances, sortie, graines, algorithmes, config, exporter=not args.sans_ros)
+    echecs = campagne(instances, sortie, graines, algorithmes, config,
+                       exporter=not args.sans_ros, duree_initialisation_max=args.duree_initialisation)
     print(f'Résultats : {sortie} ({echecs} exécution(s) en échec)')
     return int(echecs != 0)
 
