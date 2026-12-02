@@ -9,7 +9,7 @@ class TestsVoisinages(unittest.TestCase):
         self.m = Modele(7, list(range(7)), [0],
             [Employe([],0,3360,1,7,1,1,[7],{}, {}) for _ in range(2)],
             [Poste(480,[],[1]*7,[5]*7,[3]*7)])
-        self.s = Solution([[[False,False] for _ in range(7)]])
+        self.s = Solution.vide(self.m)
 
     def test_descente(self):
         r = recherche_locale(self.s,self.m)
@@ -23,7 +23,7 @@ class TestsVoisinages(unittest.TestCase):
             self.assertEqual(m.inverse().appliquer(r,self.m),self.s)
 
     def test_echanges(self):
-        self.s.x_ejp[0][0][0] = True
+        self.s.affectations[0][0] = 0
         for g in (echanges_jour, echanges_bloc):
             voisins = list(voisins_faisables(self.s,self.m,g))
             self.assertTrue(voisins)
@@ -34,7 +34,7 @@ class TestsVoisinages(unittest.TestCase):
     def test_repos_impose(self):
         self.m.E[0].R = [0]
         for _,r in voisins_faisables(self.s,self.m,changements_simples):
-            self.assertFalse(r.x_ejp[0][0][0])
+            self.assertIsNone(r.affectations[0][0])
 
     def test_budget(self):
         self.assertEqual(recherche_locale(self.s,self.m,max_evaluations=0),self.s)

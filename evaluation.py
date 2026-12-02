@@ -4,20 +4,9 @@ L'état possède sa copie du planning. Ne pas modifier directement sa solution
 ou son modèle pendant la recherche ; accepter les mouvements via accepter().
 """
 from collections import Counter
-from contraintes import (est_solution_faisable, fonction_objective, contrainte_1,
-    contrainte_2, contrainte_3, contrainte_4, contrainte_5_6, contrainte_7,
-    contrainte_8, contrainte_9)
+from contraintes import est_solution_faisable, fonction_objective, contraintes_employe
 from voisinages import Mouvement, poste
 from objets import Modele, Solution
-
-
-def _faisable_employe(sol, modele, e):
-    # Même logique que le vérificateur de référence, sans revalider la matrice
-    # entière : les dimensions et le domaine ont été validés à l'initialisation.
-    return (contrainte_1(sol, e) and contrainte_2(sol, modele, e)
-            and contrainte_3(sol, modele, e) and contrainte_4(sol, modele, e)
-            and contrainte_5_6(sol, modele, e) and contrainte_7(sol, modele, e)
-            and contrainte_8(sol, modele, e) and contrainte_9(sol, modele, e))
 
 
 class EtatRecherche:
@@ -27,7 +16,7 @@ class EtatRecherche:
         self.modele = modele
         self.solution = solution.copie()
         self.cout = fonction_objective(solution, modele)
-        self._couverture = [[sum(jour) for jour in p] for p in solution.x_ejp]
+        self._couverture = solution.effectifs(modele)
 
     def copie(self):
         """Copie indépendante sans réévaluation d'un état déjà validé."""
@@ -47,7 +36,7 @@ class EtatRecherche:
         for c in mouvement.changements:
             if not (0 <= c.employe < len(m.E) and 0 <= c.jour < m.h):
                 raise IndexError('Coordonnées invalides')
-            if c.apres is not None and not 0 <= c.apres < len(m.P):
+            if c.apres is not None and (type(c.apres) is not int or not 0 <= c.apres < len(m.P)):
                 raise IndexError('Poste invalide')
             cle = c.employe, c.jour
             if cle in vus or poste(self.solution, *cle) != c.avant:
@@ -86,12 +75,9 @@ class EtatRecherche:
         """Écrit uniquement les cellules nécessaires ; retourne leur état original."""
         sauvegarde = []
         for c in mouvement.changements:
-            for p in (c.avant, c.apres):
-                if p is None or c.avant == c.apres:
-                    continue
-                ligne = self.solution.x_ejp[p][c.jour]
-                sauvegarde.append((ligne, c.employe, ligne[c.employe]))
-                ligne[c.employe] = p == c.apres
+            ligne = self.solution.affectations[c.employe]
+            sauvegarde.append((ligne, c.jour, ligne[c.jour]))
+            ligne[c.jour] = c.apres
         return sauvegarde
 
     def evaluer(self, mouvement: Mouvement) -> int | None:
@@ -100,12 +86,12 @@ class EtatRecherche:
         delta = self._delta(mouvement, variations)
         sauvegarde = self._modifier(mouvement)
         try:
-            if all(_faisable_employe(self.solution, self.modele, e) for e in touches):
+            if all(contraintes_employe(self.solution, self.modele, e) for e in touches):
                 return self.cout + delta
             return None
         finally:
-            for ligne, e, valeur in reversed(sauvegarde):
-                ligne[e] = valeur
+            for ligne, j, valeur in reversed(sauvegarde):
+                ligne[j] = valeur
 
     def accepter(self, mouvement: Mouvement) -> int:
         """Valide de nouveau puis applique un mouvement ; met à jour le cache."""

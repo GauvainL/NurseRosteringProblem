@@ -62,6 +62,7 @@ def campagne(instances, sortie, graines, algorithmes, config, *, exporter=True,
         'pychoco': version_pychoco(), 'revision_git': revision_git(), 'exporter_ros': exporter,
         'constructeur': getattr(constructeur, '__name__', type(constructeur).__name__),
         'initialisation_commune': True, 'budget_inclut_initialisation': False,
+        'format_sha256_initiale': 'json-affectations-ej-v1',
     }, ensure_ascii=False, indent=2), encoding='utf-8')
     echecs = 0
     with (sortie/'resultats.csv').open('w', encoding='utf-8', newline='') as f, \
@@ -87,8 +88,8 @@ def campagne(instances, sortie, graines, algorithmes, config, *, exporter=True,
                     raise RuntimeError('Solution initiale infaisable')
                 else:
                     commun['cout_initial'] = fonction_objective(initiale, modele)
-                    commun['sha256_initiale'] = hashlib.sha256(bytes(
-                        int(x) for poste in initiale.x_ejp for jour in poste for x in jour)).hexdigest()
+                    commun['sha256_initiale'] = hashlib.sha256(json.dumps(
+                        initiale.affectations, separators=(',', ':')).encode('utf-8')).hexdigest()
             except Exception as exc:
                 if debut is not None:
                     commun.setdefault('initialisation_s', perf_counter() - debut)

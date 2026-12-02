@@ -23,7 +23,7 @@ class TestsEvaluation(unittest.TestCase):
             for _ in range(3)], [
                 Poste(480, [1], [rng.randrange(4) for _ in range(14)], [7]*14,[3]*14),
                 Poste(360, [], [rng.randrange(4) for _ in range(14)], [11]*14,[2]*14)])
-        self.s = Solution([[[False]*3 for _ in range(14)] for _ in range(2)])
+        self.s = Solution.vide(self.m)
 
     def verifier_mouvement(self, etat, mouvement):
         avant = etat.solution.copie()
@@ -51,12 +51,12 @@ class TestsEvaluation(unittest.TestCase):
                 self.assertEqual(etat.accepter(mouvement), cout)
                 self.assertEqual(etat.solution, r)
                 self.assertEqual(etat.cout, fonction_objective(r, self.m))
-                self.assertEqual(etat._couverture, [[sum(j) for j in p] for p in r.x_ejp])
+                self.assertEqual(etat._couverture, r.effectifs(self.m))
         self.assertGreater(acceptes, 10)
         self.assertGreater(rejetes, 10)
 
     def test_echange_couverture_inchangee(self):
-        self.s.x_ejp[0][0][0] = True
+        self.s.affectations[0][0] = 0
         etat = EtatRecherche(self.s, self.m)
         m = Mouvement((Changement(0,0,0,None), Changement(1,0,None,0)))
         cout, _ = self.verifier_mouvement(etat, m)
@@ -84,7 +84,7 @@ class TestsEvaluation(unittest.TestCase):
             with self.assertRaises(ValueError):
                 etat.evaluer(m)
             self.assertEqual(etat.solution, self.s)
-        with patch('evaluation._faisable_employe', side_effect=RuntimeError('test')):
+        with patch('evaluation.contraintes_employe', side_effect=RuntimeError('test')):
             with self.assertRaises(RuntimeError):
                 etat.evaluer(Mouvement((c,)))
         self.assertEqual(etat.solution, self.s)

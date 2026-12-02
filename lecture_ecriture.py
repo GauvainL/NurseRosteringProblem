@@ -142,7 +142,7 @@ def sauvegarder_solution_ros(
     """
     Exporte une Solution au format XML .ros compatible avec Staff Roster Solutions.
 
-    :param solution: Objet Solution contenant x_ejp[p][j][e] (booléen)
+    :param solution: Objet Solution contenant affectations[e][j] (poste ou None)
     :param instance_file_path: Nom ou chemin du fichier d'instance (ex: "Instance1.txt")
     :param output_name: Nom du fichier de sortie (ex: "Solution_Instance1.ros")
     :param id_to_staff: Liste des ID employés d'origine (ex: ['A', 'B', 'C', ...])
@@ -150,11 +150,8 @@ def sauvegarder_solution_ros(
     :param h: Horizon de planification (nombre de jours)
     """
 
-    if not solution.dimensions_valides(len(id_to_shift), h, len(id_to_staff)) or not solution.valeurs_valides():
+    if not solution.dimensions_valides(h, len(id_to_staff)) or not solution.valeurs_valides(len(id_to_shift)):
         raise ValueError("Affectations invalides pour l’export")
-    if any(sum(solution.x_ejp[p][j][e] for p in range(len(id_to_shift))) > 1
-           for j in range(h) for e in range(len(id_to_staff))):
-        raise ValueError("Plusieurs postes pour un même employé et jour")
 
     roster = ET.Element("Roster", {
         "xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance",
@@ -169,7 +166,6 @@ def sauvegarder_solution_ros(
     sched_file.text = instance_file_path
 
     nb_employes = len(id_to_staff)
-    nb_postes = len(id_to_shift)
 
     # Pour chaque employé
     for e in range(nb_employes):
@@ -178,14 +174,9 @@ def sauvegarder_solution_ros(
 
         # Parcours chronologique des jours
         for j in range(h):
-            # Recherche du poste affecté à l'employé e le jour j
-            shift_affecte = None
-            for p in range(nb_postes):
-                # Dans Solution : x_ejp[p][j][e] vaut True si e est affecté au poste p le jour j
-                if solution.x_ejp[p][j][e]:
-                    shift_affecte = id_to_shift[p]
-                    break  # Au plus un poste par jour
-            
+            p = solution.affectations[e][j]
+            shift_affecte = id_to_shift[p] if p is not None else None
+
             # Si l'employé travaille ce jour-ci, on ajoute l'affectation
             if shift_affecte is not None:
                 assign = ET.SubElement(employee_node, "Assign")

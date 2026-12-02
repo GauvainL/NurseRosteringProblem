@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from copy import deepcopy
 
 @dataclass
 class Poste:
@@ -34,29 +33,51 @@ class Modele:
 
 @dataclass
 class Solution:
-    # Seules les affectations sont stockées : aucun cache à synchroniser.
-    x_ejp: list[list[list[bool]]]
+    """Planning [employé][jour] : None = repos, entier = indice du poste.
+
+    Une affectation multiple est impossible par construction. Les indices
+    de poste doivent être validés par rapport au modèle avant la recherche.
+    """
+    affectations: list[list[int | None]]
+
+    @classmethod
+    def vide(cls, modele: Modele) -> "Solution":
+        """Planning entièrement au repos (pas nécessairement faisable)."""
+        return cls([[None] * modele.h for _ in modele.E])
 
     def copie(self) -> "Solution":
-        return Solution(deepcopy(self.x_ejp))
+        return Solution([ligne.copy() for ligne in self.affectations])
 
-    def dimensions_valides(self, n_p: int, h: int, n_e: int) -> bool:
-        return (len(self.x_ejp) == n_p and all(
-            len(poste) == h and all(len(jour) == n_e for jour in poste)
-            for poste in self.x_ejp))
+    def dimensions_valides(self, h: int, n_e: int) -> bool:
+        return len(self.affectations) == n_e and all(
+            len(ligne) == h for ligne in self.affectations)
 
-    def valeurs_valides(self) -> bool:
-        return all(type(x) in (bool, int) and x in (0, 1)
-                   for poste in self.x_ejp for jour in poste for x in jour)
+    def valeurs_valides(self, n_p: int) -> bool:
+        return all(p is None or (type(p) is int and 0 <= p < n_p)
+                   for ligne in self.affectations for p in ligne)
+
+    def valide(self, modele: Modele) -> bool:
+        """Validité structurelle, indépendante des contraintes métier."""
+        return (self.dimensions_valides(modele.h, len(modele.E))
+                and self.valeurs_valides(len(modele.P)))
 
     def calculer_t_ew(self, modele: Modele) -> list[list[bool]]:
-        return [[any(self.x_ejp[p][j][e]
-                     for p in range(len(modele.P)) for j in (7*w+5, 7*w+6))
-                 for e in range(len(modele.E))] for w in modele.W]
+        return [[any(ligne[j] is not None for j in (7*w+5, 7*w+6))
+                 for ligne in self.affectations] for w in modele.W]
+
+    def effectifs(self, modele: Modele) -> list[list[int]]:
+        """Nombre d'affectations par poste et jour, indexé [poste][jour]."""
+        effectifs = [[0] * modele.h for _ in modele.P]
+        for ligne in self.affectations:
+            for j, p in enumerate(ligne):
+                if p is not None:
+                    effectifs[p][j] += 1
+        return effectifs
 
     def calculer_couverture(self, modele: Modele) -> tuple[list[list[int]], list[list[int]]]:
         """Retourne (manques, excédents), indexés [poste][jour]."""
-        ecarts = [[sum(self.x_ejp[p][j]) - poste.u_j[j] for j in modele.J]
+        effectifs = self.effectifs(modele)
+        ecarts = [[effectifs[p][j] - poste.u_j[j] for j in modele.J]
                   for p, poste in enumerate(modele.P)]
         return ([[max(-d, 0) for d in ligne] for ligne in ecarts],
                 [[max(d, 0) for d in ligne] for ligne in ecarts])

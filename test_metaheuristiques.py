@@ -18,7 +18,7 @@ class TestsMetaheuristiques(unittest.TestCase):
         self.m = Modele(7, list(range(7)), [0],
                         [Employe([], 0, 3360, 1, 7, 1, 1, [7], {}, {}) for _ in range(2)],
                         [Poste(480, [], [1]*7, [5]*7, [3]*7)])
-        self.s = Solution([[[False, False] for _ in range(7)]])
+        self.s = Solution.vide(self.m)
 
     def test_optimisation_et_reproductibilite(self):
         for algo in (vns, recherche_tabou):
@@ -36,8 +36,8 @@ class TestsMetaheuristiques(unittest.TestCase):
             r = algo(self.s, self.m, max_iterations=0)
             self.assertEqual(r, self.s)
             self.assertIsNot(r, self.s)
-            r.x_ejp[0][0][0] = True
-            self.assertFalse(self.s.x_ejp[0][0][0])
+            r.affectations[0][0] = 0
+            self.assertIsNone(self.s.affectations[0][0])
 
     def test_entree_invalide(self):
         self.m.E[0].t_min = 480
@@ -69,18 +69,18 @@ class TestsMetaheuristiques(unittest.TestCase):
         self.m.E = self.m.E[:1]
         self.m.E[0].t_min = self.m.E[0].t_max = 480
         self.m.P[0].u_j = [0, 1, 0, 0, 0, 0, 0]
-        s = Solution([[[j == 0] for j in range(7)]])
+        s = Solution([[0 if j == 0 else None for j in range(7)]])
         self.assertTrue(est_solution_faisable(s, self.m))
         # Les trois voisinages initiaux ne permettent aucun mouvement faisable.
         self.assertEqual(recherche_locale(s, self.m), s)
         self.assertEqual(fonction_objective(recherche_locale(s, self.m, voisinages()), self.m), 0)
         for m in echanges_jours_employe(s, self.m):
             r = m.appliquer(s, self.m)
-            self.assertEqual(sum(r.x_ejp[0][j][0] for j in range(7)), 1)
+            self.assertEqual(sum(p is not None for p in r.affectations[0]), 1)
 
     def test_echantillonnage_coherent_et_sans_doublons(self):
-        self.s.x_ejp[0][0][0] = True
-        self.s.x_ejp[0][1][1] = True
+        self.s.affectations[0][0] = 0
+        self.s.affectations[1][1] = 0
         rng = Random(23)
         for k, generateur in enumerate(voisinages()):
             possible = {frozenset(m.changements) for m in generateur(self.s, self.m)}
@@ -110,12 +110,12 @@ class TestsMetaheuristiques(unittest.TestCase):
         modele, _, _ = lire_donnees(str(chemin))
         # Construction indépendante de PyChoco, réservée à cette petite instance.
         self.assertEqual(len(modele.P), 1)
-        initiale = Solution([[[False]*len(modele.E) for _ in modele.J]])
+        initiale = Solution.vide(modele)
         for e, emp in enumerate(modele.E):
             for jours in combinations([j for j in modele.J if j not in emp.R],
                                       emp.t_min // modele.P[0].d_min):
                 for j in modele.J:
-                    initiale.x_ejp[0][j][e] = j in jours
+                    initiale.affectations[e][j] = 0 if j in jours else None
                 if est_solution_faisable(initiale, modele, e):
                     break
             else:

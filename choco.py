@@ -205,12 +205,12 @@ def _verifier_coordonnees(probleme: Modele, coord):
 def creer_modele_choco(solution: Solution, modele: Modele,
                        coord: list[tuple[int, int, int]]):
     """Construit un modèle en fixant les coordonnées (p,j,e) de coord."""
-    if not solution.dimensions_valides(len(modele.P), modele.h, len(modele.E)) or not solution.valeurs_valides():
+    if not solution.valide(modele):
         raise ValueError("Solution de départ invalide")
     fixes = list(_verifier_coordonnees(modele, coord))
     template, x_ejp, t_ew = creer_template_choco(modele)
     for p, j, e in fixes:
-        template.arithm(x_ejp[p][j][e], "=", int(solution.x_ejp[p][j][e])).post()
+        template.arithm(x_ejp[p][j][e], "=", int(solution.affectations[e][j] == p)).post()
     return template, x_ejp, t_ew
 
 
@@ -226,17 +226,29 @@ def recompleter_solution(probleme: Modele, x_ejp: list[list[list]],
     n_p, h, n_e = len(probleme.P), probleme.h, len(probleme.E)
     if any(v.get_lb() != v.get_ub() for poste in x_ejp for jour in poste for v in jour):
         raise ValueError("Les variables doivent être instanciées après une résolution réussie")
-    extraite = Solution([[[bool(x_ejp[p][j][e].get_value()) for e in range(n_e)]
-                          for j in range(h)] for p in range(n_p)])
+    # Le modèle interne reste binaire ; la frontière avec le moteur convertit
+    # les variables vers un unique poste (ou None) par employé et jour.
+    extraite = Solution.vide(probleme)
+    for e in range(n_e):
+        for j in range(h):
+            for p in range(n_p):
+                valeur = x_ejp[p][j][e].get_value()
+                if valeur not in (0, 1):
+                    raise ValueError("Variable d'affectation non binaire")
+                if valeur == 1:
+                    if extraite.affectations[e][j] is not None:
+                        raise ValueError("Plusieurs postes pour un même employé et jour")
+                    extraite.affectations[e][j] = p
     if coord is not None:
-        if sol is None or not sol.dimensions_valides(n_p, h, n_e) or not sol.valeurs_valides():
+        if sol is None or not sol.valide(probleme):
             raise ValueError("Une reconstruction partielle exige une solution valide en entrée")
         mobiles = set(_verifier_coordonnees(probleme, coord))
-        for p in range(n_p):
+        for e in range(n_e):
             for j in range(h):
-                for e in range(n_e):
-                    if (p,j,e) not in mobiles and sol.x_ejp[p][j][e] != extraite.x_ejp[p][j][e]:
-                        raise ValueError("Une affectation hors des coordonnées à actualiser a changé")
+                avant, apres = sol.affectations[e][j], extraite.affectations[e][j]
+                if avant != apres and any((p, j, e) not in mobiles
+                                          for p in (avant, apres) if p is not None):
+                    raise ValueError("Une affectation hors des coordonnées à actualiser a changé")
     if not est_solution_faisable(extraite, probleme):
         raise ValueError("Solution extraite infaisable")
     return extraite

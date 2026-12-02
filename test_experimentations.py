@@ -19,10 +19,10 @@ INSTANCE = Path(__file__).parent/'Instances'/'Instance1.txt'
 def initiale_test(modele):
     """Énumération indépendante de PyChoco, uniquement pour Instance1."""
     assert len(modele.P)==1
-    s = Solution([[[False]*len(modele.E) for _ in modele.J]])
+    s = Solution.vide(modele)
     for e, emp in enumerate(modele.E):
         for jours in combinations([j for j in modele.J if j not in emp.R],emp.t_min//modele.P[0].d_min):
-            for j in modele.J: s.x_ejp[0][j][e] = j in jours
+            for j in modele.J: s.affectations[e][j] = 0 if j in jours else None
             if est_solution_faisable(s,modele,e): break
         else: raise RuntimeError('Initiale de test impossible')
     return s

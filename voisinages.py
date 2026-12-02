@@ -27,19 +27,18 @@ class Mouvement:
         for c in self.changements:
             if not (0 <= c.employe < len(modele.E) and 0 <= c.jour < modele.h):
                 raise IndexError('Coordonnées invalides')
-            if c.apres is not None and not 0 <= c.apres < len(modele.P):
+            if c.apres is not None and (type(c.apres) is not int or not 0 <= c.apres < len(modele.P)):
                 raise IndexError('Poste invalide')
             cle = (c.employe, c.jour)
             if cle in vus or poste(solution, *cle) != c.avant:
                 raise ValueError('Mouvement incompatible avec la solution')
             vus.add(cle)
-            for p in range(len(modele.P)):
-                candidate.x_ejp[p][c.jour][c.employe] = p == c.apres
+            candidate.affectations[c.employe][c.jour] = c.apres
         return candidate
 
 
 def poste(solution, e, j):
-    return next((p for p, jours in enumerate(solution.x_ejp) if jours[j][e]), None)
+    return solution.affectations[e][j]
 
 
 def changements_simples(solution, modele):
