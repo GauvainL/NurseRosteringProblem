@@ -10,13 +10,13 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
-from objets import Employe, Modele, Poste, Solution
-from contraintes import (contrainte_1, contrainte_2, contrainte_3, contrainte_4,
+from nurse_rostering.objets import Employe, Modele, Poste, Solution
+from nurse_rostering.contraintes import (contrainte_1, contrainte_2, contrainte_3, contrainte_4,
                          contrainte_5_6, contrainte_7, contrainte_8, contrainte_9,
                          contrainte_10, est_solution_faisable, fonction_objective)
-from lecture_ecriture import sauvegarder_solution_ros
-from voisinages import Changement, Mouvement
-from evaluation import EtatRecherche
+from nurse_rostering.lecture_ecriture import sauvegarder_solution_ros
+from nurse_rostering.voisinages import Changement, Mouvement
+from nurse_rostering.evaluation import EtatRecherche
 
 
 def modele_test():
@@ -124,7 +124,7 @@ class TestsRepresentation(unittest.TestCase):
     def test_adaptateur_choco_sans_solveur(self):
         # Charge le module sous un nom isolé : on teste uniquement la frontière
         # de représentation, sans prétendre exécuter PyChoco.
-        spec = importlib.util.spec_from_file_location('_choco_test', Path(__file__).with_name('choco.py'))
+        spec = importlib.util.spec_from_file_location('nurse_rostering._choco_test', Path(__file__).resolve().parents[1] / 'nurse_rostering' / 'choco.py')
         module = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {'pychoco': SimpleNamespace(Model=object)}):
             spec.loader.exec_module(module)
@@ -140,7 +140,7 @@ class TestsRepresentation(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec('pychoco'), 'PyChoco non installé')
     def test_integration_choco(self):
-        from choco import construire_solution_faisable, reparer_solution, reparer_jours
+        from nurse_rostering.choco import construire_solution_faisable, reparer_solution, reparer_jours
         m = modele_test()
         m.E[0].t_min = 480
         s = construire_solution_faisable(m)

@@ -1,16 +1,16 @@
 import unittest
 from pathlib import Path
 from itertools import combinations
-from lecture_ecriture import lire_donnees
+from nurse_rostering.lecture_ecriture import lire_donnees
 from random import Random
-from objets import Modele, Employe, Poste, Solution
-from contraintes import est_solution_faisable, fonction_objective
-from voisinages import Changement, Mouvement
-from recherche_locale import recherche_locale
-from metaheuristiques import (voisinages, mouvement_aleatoire, echantillon_voisins,
+from nurse_rostering.objets import Modele, Employe, Poste, Solution
+from nurse_rostering.contraintes import est_solution_faisable, fonction_objective
+from nurse_rostering.voisinages import Changement, Mouvement
+from nurse_rostering.recherche_locale import recherche_locale
+from nurse_rostering.metaheuristiques import (voisinages, mouvement_aleatoire, echantillon_voisins,
                                echanges_jours_employe)
-from vns import vns
-from tabou import recherche_tabou, memoriser, est_tabou, admissible
+from nurse_rostering.vns import vns
+from nurse_rostering.tabou import recherche_tabou, memoriser, est_tabou, admissible
 
 
 class TestsMetaheuristiques(unittest.TestCase):
@@ -104,7 +104,7 @@ class TestsMetaheuristiques(unittest.TestCase):
 
 
     def test_instance1(self):
-        chemin = Path(__file__).parent / 'Instances' / 'Instance1.txt'
+        chemin = Path(__file__).resolve().parents[1] / 'Instances' / 'Instance1.txt'
         if not chemin.is_file():
             self.skipTest('Instance1.txt absente')
         modele, _, _ = lire_donnees(str(chemin))

@@ -1,7 +1,9 @@
+"""Lecture des instances texte et export des plannings ROS."""
+
+import os
 import xml.etree.ElementTree as ET
 from xml.dom import minidom
-import os
-import objets
+from . import objets
 
 
 def lire_donnees(file_path: str) -> tuple[objets.Modele, list[str], list[str]]:
@@ -161,7 +163,7 @@ def sauvegarder_solution_ros(
     # Nom du fichier d'instance de référence
     sched_file = ET.SubElement(roster, "SchedulingPeriodFile")
     # On garde de préférence uniquement le nom de base du fichier pour la portabilité
-    
+
     instance_file_path = os.path.basename(instance_file_path).removesuffix(".txt") + ".ros"
     sched_file.text = instance_file_path
 
@@ -194,4 +196,3 @@ def sauvegarder_solution_ros(
         f.write(pretty_xml)
 
     print(f"Solution sauvegardée avec succès dans : {output_name}")
-      

@@ -1,0 +1,38 @@
+name: Tests Python
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installer le package et ses dépendances
+        run: python -m pip install -e ".[solveur,graphiques,dev]"
+      - name: Vérifier les dépendances natives
+        run: python -c "import pychoco, matplotlib; print(pychoco.Model())"
+      - name: Vérification statique minimale
+        run: ruff check nurse_rostering tests main.py experimentations.py analyse_resultats.py
+      - name: Tests unitaires et intégration
+        run: python -m unittest discover -v
+      - name: Vérification de bout en bout avec PyChoco
+        run: python main.py Instances/Instance1.txt --duree-initialisation 60 --propositions 500 --sans-ros --sortie Resultats/ci
+      - name: Vérification de l'analyse
+        run: python analyse_resultats.py Resultats/ci --graphiques

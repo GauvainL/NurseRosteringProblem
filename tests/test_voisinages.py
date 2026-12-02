@@ -1,8 +1,8 @@
 import unittest
-from objets import Modele, Employe, Poste, Solution
-from contraintes import est_solution_faisable, fonction_objective
-from voisinages import *
-from recherche_locale import recherche_locale
+from nurse_rostering.objets import Modele, Employe, Poste, Solution
+from nurse_rostering.contraintes import est_solution_faisable, fonction_objective
+from nurse_rostering.voisinages import (changements_simples, echanges_jour, echanges_bloc, voisins_faisables)
+from nurse_rostering.recherche_locale import recherche_locale
 
 class TestsVoisinages(unittest.TestCase):
     def setUp(self):

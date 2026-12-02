@@ -1,17 +1,20 @@
 """Descente à voisinages variables et évaluation incrémentale."""
+from collections.abc import Iterable, Sequence
 from random import Random
 
-from evaluation import EtatRecherche
-from metaheuristiques import voisinages as familles_standard
-from objets import Modele, Solution
-from suivi_recherche import ControleRecherche, StatistiquesRecherche
-from voisinages import FamilleVoisinage
+from .evaluation import EtatRecherche
+from .metaheuristiques import voisinages as familles_standard
+from .objets import Modele, Solution
+from .suivi_recherche import ControleRecherche, StatistiquesRecherche
+from .voisinages import FamilleVoisinage, GenerateurVoisinage
+
+Voisinage = FamilleVoisinage | GenerateurVoisinage
 
 # Compatibilité de la VND autonome historique. La VNS utilise toutes les familles.
 VOISINAGES = familles_standard()[:3]
 
 
-def descente(etat: EtatRecherche, familles, controle: ControleRecherche,
+def descente(etat: EtatRecherche, familles: Sequence[Voisinage], controle: ControleRecherche,
              max_evaluations: int | None = None, *, rng: Random | None = None) -> str:
     """Modifie un état privé ; chaque proposition brute des familles intégrées compte.
 
@@ -54,7 +57,7 @@ def descente(etat: EtatRecherche, familles, controle: ControleRecherche,
     return 'optimum_local' if k == len(familles) else 'budget_global'
 
 
-def recherche_locale(solution: Solution, modele: Modele, voisinages=VOISINAGES,
+def recherche_locale(solution: Solution, modele: Modele, voisinages: Iterable[Voisinage] = VOISINAGES,
                      max_evaluations: int | None = None, *, max_propositions: int | None = None,
                      duree_max: float | None = None, statistiques: StatistiquesRecherche | None = None,
                      graine: int | None = None) -> Solution:

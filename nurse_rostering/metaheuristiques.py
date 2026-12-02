@@ -2,11 +2,16 @@
 from collections.abc import Iterator
 from random import Random
 
-from evaluation import EtatRecherche
-from objets import Modele, Solution
-from suivi_recherche import ControleRecherche
-from voisinages import (FamilleVoisinage, Mouvement, candidat_faisable,
-                        echanges_jours_employe, familles_voisinages)
+from .evaluation import EtatRecherche
+from .objets import Modele, Solution
+from .suivi_recherche import ControleRecherche
+from .voisinages import (
+    FamilleVoisinage,
+    Mouvement,
+    candidat_faisable,
+    echanges_jours_employe as echanges_jours_employe,  # Compatibilité historique.
+    familles_voisinages,
+)
 
 
 def voisinages(taille_bloc: int = 2, *, etendus: bool = True) -> tuple[FamilleVoisinage, ...]:
@@ -21,8 +26,15 @@ def mouvement_aleatoire(solution: Solution, modele: Modele, k: int, rng: Random,
     return familles[k].tirer(solution, modele, rng)
 
 
-def _tirages_distincts(solution, modele, rng, max_tentatives, familles,
-                       k=None, controle=None) -> Iterator[Mouvement]:
+def _tirages_distincts(
+    solution: Solution,
+    modele: Modele,
+    rng: Random,
+    max_tentatives: int,
+    familles: tuple[FamilleVoisinage, ...],
+    k: int | None = None,
+    controle: ControleRecherche | None = None,
+) -> Iterator[Mouvement]:
     """Un seul chemin de génération, avec ou sans comptabilisation du budget."""
     if max_tentatives < 0 or not familles or (k is not None and not 0 <= k < len(familles)):
         raise ValueError('Échantillonnage invalide')
@@ -43,7 +55,7 @@ def _tirages_distincts(solution, modele, rng, max_tentatives, familles,
 
 def echantillon_voisins(solution: Solution, modele: Modele, rng: Random,
                         max_tentatives: int, taille_bloc: int = 2,
-                        k: int | None = None, *, etendus: bool = True):
+                        k: int | None = None, *, etendus: bool = True) -> Iterator[tuple[Mouvement, Solution]]:
     """Interface historique : retourne des copies faisables distinctes."""
     for m in _tirages_distincts(solution, modele, rng, max_tentatives,
                                 voisinages(taille_bloc, etendus=etendus), k):

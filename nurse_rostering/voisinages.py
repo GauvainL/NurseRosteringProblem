@@ -4,21 +4,24 @@ Chaque famille possède une génération exhaustive et un tirage aléatoire
 reposant sur la même construction de mouvement. Une proposition nulle est
 visible pour le moteur de recherche, mais masquée par les générateurs publics.
 """
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from itertools import combinations
 from random import Random
 
-from contraintes import contraintes_employe
-from objets import Modele, Solution
+from .contraintes import contraintes_employe
+from .objets import Affectation, Modele, Solution
+
+Coordonnee = tuple[int, int]
+ParametreAxe = int | tuple[int, int]
 
 
 @dataclass(frozen=True, slots=True)
 class Changement:
     employe: int
     jour: int
-    avant: int | None
-    apres: int | None
+    avant: Affectation
+    apres: Affectation
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,7 +62,10 @@ class Mouvement:
         return candidate
 
 
-def poste(solution: Solution, e: int, j: int) -> int | None:
+GenerateurVoisinage = Callable[[Solution, Modele], Iterator[Mouvement]]
+
+
+def poste(solution: Solution, e: int, j: int) -> Affectation:
     return solution.affectations[e][j]
 
 
@@ -69,7 +75,7 @@ class _Axe:
     taille: int
     paire: bool = False
 
-    def valeurs(self, rng: Random | None) -> Iterator:
+    def valeurs(self, rng: Random | None) -> Iterator[ParametreAxe]:
         indices = range(self.taille)
         if rng is not None:
             indices = list(indices)
@@ -83,13 +89,17 @@ class _Axe:
     def possible(self) -> bool:
         return self.taille >= (2 if self.paire else 1)
 
-    def tirer(self, rng: Random):
+    def tirer(self, rng: Random) -> ParametreAxe:
         if self.paire:
             return tuple(sorted(rng.sample(range(self.taille), 2)))
         return rng.randrange(self.taille)
 
 
-def _produit(axes, rng, prefixe=()):
+def _produit(
+    axes: tuple[_Axe, ...],
+    rng: Random | None,
+    prefixe: tuple[ParametreAxe, ...] = (),
+) -> Iterator[tuple[ParametreAxe, ...]]:
     """Produit paresseux, y compris pour les axes de couples."""
     if not axes:
         yield prefixe
@@ -98,13 +108,17 @@ def _produit(axes, rng, prefixe=()):
         yield from _produit(axes[1:], rng, (*prefixe, valeur))
 
 
-def _mouvement(solution: Solution, affectations) -> Mouvement | None:
+def _mouvement(
+    solution: Solution, affectations: Iterable[tuple[int, int, Affectation]]
+) -> Mouvement | None:
     changements = tuple(Changement(e, j, poste(solution, e, j), p)
                          for e, j, p in affectations if poste(solution, e, j) != p)
     return Mouvement(changements) if changements else None
 
 
-def _echanger(solution: Solution, couples) -> Mouvement | None:
+def _echanger(
+    solution: Solution, couples: Iterable[tuple[Coordonnee, Coordonnee]]
+) -> Mouvement | None:
     affectations = []
     for (e, j), (f, l) in couples:
         affectations.extend(((e, j, poste(solution, f, l)), (f, l, poste(solution, e, j))))
@@ -120,7 +134,7 @@ class FamilleVoisinage:
     indice: int
     taille_bloc: int = 2
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not 0 <= self.indice < len(NOMS_VOISINAGES) or self.taille_bloc < 1:
             raise ValueError('Famille ou taille de bloc invalide')
 
@@ -142,7 +156,7 @@ class FamilleVoisinage:
             (e, _Axe(blocs if h >= 2*self.taille_bloc else 0, True)),
         )[self.indice]
 
-    def _construire(self, solution: Solution, params: tuple) -> Mouvement | None:
+    def _construire(self, solution: Solution, params: tuple[ParametreAxe, ...]) -> Mouvement | None:
         k, t = self.indice, self.taille_bloc
         if k == 0:
             e, j, rang = params
@@ -240,7 +254,9 @@ def candidat_faisable(solution: Solution, modele: Modele, mouvement: Mouvement) 
     return None
 
 
-def voisins_faisables(solution, modele, generateur):
+def voisins_faisables(
+    solution: Solution, modele: Modele, generateur: GenerateurVoisinage
+) -> Iterator[tuple[Mouvement, Solution]]:
     """Interface historique, sans modification de la solution initiale."""
     for mouvement in generateur(solution, modele):
         candidat = candidat_faisable(solution, modele, mouvement)

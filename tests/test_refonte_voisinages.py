@@ -4,17 +4,17 @@ import unittest
 from random import Random
 from unittest.mock import patch
 
-from contraintes import est_solution_faisable, fonction_objective
-from evaluation import EtatRecherche
-from experimentations import arguments_communs, configuration
-from execution import executer_recherche
-from metaheuristiques import voisinages, echantillon_evalue, echantillon_voisins
-from objets import Employe, Modele, Poste, Solution
-from recherche_locale import recherche_locale
-from suivi_recherche import ControleRecherche, StatistiquesRecherche
-from voisinages import Changement, FamilleVoisinage, Mouvement
-from vns import vns
-from tabou import recherche_tabou
+from nurse_rostering.contraintes import est_solution_faisable, fonction_objective
+from nurse_rostering.evaluation import EtatRecherche
+from nurse_rostering.experimentations import arguments_communs, configuration
+from nurse_rostering.execution import executer_recherche
+from nurse_rostering.metaheuristiques import voisinages, echantillon_evalue, echantillon_voisins
+from nurse_rostering.objets import Employe, Modele, Poste, Solution
+from nurse_rostering.recherche_locale import recherche_locale
+from nurse_rostering.suivi_recherche import ControleRecherche, StatistiquesRecherche
+from nurse_rostering.voisinages import Changement, FamilleVoisinage, Mouvement
+from nurse_rostering.vns import vns
+from nurse_rostering.tabou import recherche_tabou
 
 
 def modele_test(n=1):
@@ -102,7 +102,7 @@ class TestsRefonteVoisinages(unittest.TestCase):
         stats = StatistiquesRecherche()
         # Horloge virtuelle : pas de test flaky dépendant de la machine.
         instants = iter(i * 0.001 for i in range(10000))
-        with patch('suivi_recherche.perf_counter', side_effect=lambda: next(instants)):
+        with patch('nurse_rostering.suivi_recherche.perf_counter', side_effect=lambda: next(instants)):
             r = recherche_locale(s, m, (FamilleVoisinage(1),), duree_max=0.01,
                                  statistiques=stats)
         self.assertEqual(r, s)

@@ -2,11 +2,11 @@
 from dataclasses import dataclass
 from math import isfinite
 from time import perf_counter
-from objets import Modele, Solution
-from contraintes import est_solution_faisable, fonction_objective
-from suivi_recherche import StatistiquesRecherche
-from vns import vns
-from tabou import recherche_tabou
+from .objets import Modele, Solution
+from .contraintes import est_solution_faisable, fonction_objective
+from .suivi_recherche import StatistiquesRecherche
+from .vns import vns
+from .tabou import recherche_tabou
 
 
 @dataclass(frozen=True)
@@ -22,7 +22,7 @@ class ConfigurationRecherche:
     voisinages_etendus: bool = True
     ordre_vnd_fixe: bool = False
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.duree_max is not None and (not isfinite(self.duree_max) or self.duree_max < 0):
             raise ValueError('Durée maximale invalide')
         if self.max_propositions is not None and self.max_propositions < 0:
@@ -35,12 +35,12 @@ class ConfigurationRecherche:
 
 def construire_initiale(modele: Modele, *, duree_max: float | None = None) -> Solution | None:
     # Import différé : l’analyse et les tests sans solveur restent utilisables.
-    from choco import construire_solution_faisable
+    from .choco import construire_solution_faisable
     return construire_solution_faisable(modele, duree_max=duree_max)
 
 
 def executer_recherche(initiale: Solution, modele: Modele, algorithme: str,
-                       graine: int, config: ConfigurationRecherche):
+                       graine: int, config: ConfigurationRecherche) -> tuple[Solution, StatistiquesRecherche, float]:
     """Retourne (solution, statistiques, temps total de recherche hors validation).
 
     La copie protège la solution commune, même si une future méthode la modifie.

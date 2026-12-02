@@ -1,10 +1,11 @@
 """Contraintes du sujet, appliquées aux affectations directes [employé][jour]."""
 from collections import Counter
+from collections.abc import Iterator
 from itertools import groupby
-from objets import Modele, Solution
+from .objets import Modele, Solution
 
 
-def _employes(sol: Solution, employe: int | None):
+def _employes(sol: Solution, employe: int | None) -> range | tuple[int, ...]:
     if employe is None:
         return range(len(sol.affectations))
     if not 0 <= employe < len(sol.affectations):
@@ -47,7 +48,7 @@ def contrainte_4(sol: Solution, modele: Modele, employe: int | None = None) -> b
     return True
 
 
-def _sequences(ligne: list[int | None]):
+def _sequences(ligne: list[int | None]) -> Iterator[tuple[bool, int, int]]:
     """Produit (travail, début inclus, fin exclue) pour chaque bloc maximal."""
     debut = 0
     for travail, bloc in groupby(ligne, key=lambda p: p is not None):

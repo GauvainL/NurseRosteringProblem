@@ -3,16 +3,20 @@
 Encodage interne : 0 = repos, p+1 = poste p. La couverture et les
 préférences restent souples et sont traitées par les métaheuristiques.
 """
+from __future__ import annotations
+
 from collections.abc import Iterable, Sequence
 from math import ceil, isfinite
 from time import perf_counter
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pychoco.variables.intvar import IntVar
 
 import pychoco
 
-from contraintes import contraintes_employe, est_solution_faisable
-from objets import Modele, Solution
-
-Affectation = int | None
+from .contraintes import contraintes_employe, est_solution_faisable
+from .objets import Affectation, Modele, Solution
 
 
 def _valider_modele(probleme: Modele) -> None:
@@ -45,7 +49,7 @@ def _code(p: Affectation) -> int:
     return 0 if p is None else p + 1
 
 
-def _extraire_affectations(variables: Sequence, n_p: int) -> list[Affectation]:
+def _extraire_affectations(variables: Sequence[IntVar], n_p: int) -> list[Affectation]:
     """Extrait uniquement les entiers Python, après une résolution réussie."""
     ligne = []
     for v in variables:
@@ -60,7 +64,7 @@ def _extraire_affectations(variables: Sequence, n_p: int) -> list[Affectation]:
 
 def _creer_modele_employe(probleme: Modele, e: int,
                           domaines: Sequence[Sequence[int]] | None,
-                          transitions: list[list[int]]):
+                          transitions: list[list[int]]) -> tuple[pychoco.Model, list[IntVar]] | None:
     """Construit un modèle individuel ; None si un domaine est vide.
 
     domaines, si fourni, restreint les codes autorisés de chaque jour.
@@ -155,7 +159,7 @@ def _creer_modele_employe(probleme: Modele, e: int,
 
 
 def creer_modele_employe(probleme: Modele, e: int,
-                         domaines: Sequence[Sequence[int]] | None = None):
+                         domaines: Sequence[Sequence[int]] | None = None) -> tuple[pychoco.Model, list[IntVar]] | None:
     """Retourne (modèle PyChoco, variables quotidiennes) ou None.
 
     Interface bas niveau : domaines optionnels en codes solveur 0..P.
@@ -187,7 +191,10 @@ def _restant(echeance: float | None) -> float | None:
     return restant
 
 
-def _resoudre_employe(probleme, e, domaines, transitions, echeance):
+def _resoudre_employe(
+    probleme: Modele, e: int, domaines: Sequence[Sequence[int]] | None,
+    transitions: list[list[int]], echeance: float | None,
+) -> list[Affectation] | None:
     """Ne conserve aucun objet PyChoco entre deux employés."""
     _restant(echeance)
     construit = _creer_modele_employe(probleme, e, domaines, transitions)

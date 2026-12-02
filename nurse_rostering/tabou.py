@@ -1,10 +1,10 @@
 """Recherche tabou à mémoire d'attributs et critère d'aspiration."""
 from random import Random
-from objets import Modele, Solution
-from evaluation import EtatRecherche
-from suivi_recherche import ControleRecherche
-from voisinages import Mouvement
-from metaheuristiques import voisinages, echantillon_evalue
+from .objets import Modele, Solution
+from .evaluation import EtatRecherche
+from .suivi_recherche import ControleRecherche, StatistiquesRecherche
+from .voisinages import Mouvement
+from .metaheuristiques import voisinages, echantillon_evalue
 
 Attribut = tuple[int, int, int | None]  # (employé, jour, poste à rétablir)
 
@@ -32,7 +32,7 @@ def recherche_tabou(solution: Solution, modele: Modele, *, max_iterations: int =
                     duree_tabou: int = 7, max_tentatives: int = 300,
                     taille_bloc: int = 2, graine: int | None = None,
                     max_propositions: int | None = None, duree_max: float | None = None,
-                    statistiques=None, voisinages_etendus: bool = True) -> Solution:
+                    statistiques: StatistiquesRecherche | None = None, voisinages_etendus: bool = True) -> Solution:
     """Meilleur voisin admissible, sans copie pour chaque proposition."""
     if max_iterations < 0 or duree_tabou < 1 or max_tentatives < 1:
         raise ValueError('Budget ou durée tabou invalide')

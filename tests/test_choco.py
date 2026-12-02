@@ -12,11 +12,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from contraintes import est_solution_faisable
-from objets import Solution
-from test_representation import modele_test, reference_binaire
-from test_experimentations import INSTANCE
-from lecture_ecriture import lire_donnees
+from nurse_rostering.contraintes import est_solution_faisable
+from nurse_rostering.objets import Solution
+from tests.test_representation import modele_test, reference_binaire
+from tests.test_experimentations import INSTANCE
+from nurse_rostering.lecture_ecriture import lire_donnees
 
 
 class Variable:
@@ -107,7 +107,7 @@ class ModeleSymbolique:
 
 
 def module_symbolique():
-    spec = importlib.util.spec_from_file_location('_choco_compact_test', Path(__file__).with_name('choco.py'))
+    spec = importlib.util.spec_from_file_location('nurse_rostering._choco_compact_test', Path(__file__).resolve().parents[1] / 'nurse_rostering' / 'choco.py')
     module = importlib.util.module_from_spec(spec)
     with patch.dict(sys.modules, {'pychoco': SimpleNamespace(Model=ModeleSymbolique)}):
         spec.loader.exec_module(module)
@@ -204,7 +204,7 @@ class TestsChocoNatif(unittest.TestCase):
     def test_instance1(self):
         if not INSTANCE.exists():
             self.skipTest('Instance1 absente')
-        from choco import construire_solution_faisable, reparer_jours
+        from nurse_rostering.choco import construire_solution_faisable, reparer_jours
         m, *_ = lire_donnees(str(INSTANCE))
         s = construire_solution_faisable(m,duree_max=30)
         self.assertIsNotNone(s)
@@ -215,7 +215,7 @@ class TestsChocoNatif(unittest.TestCase):
         self.assertTrue(est_solution_faisable(r,m))
 
     def test_ensemble_solutions(self):
-        from choco import creer_modele_employe, _extraire_affectations
+        from nurse_rostering.choco import creer_modele_employe, _extraire_affectations
         m = modele_test()
         m.E[0].t_min = 480
         modele, a = creer_modele_employe(m,0)

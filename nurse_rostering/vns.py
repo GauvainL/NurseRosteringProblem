@@ -1,17 +1,17 @@
 """VNS générale, avec budget global partagé entre perturbation et VND."""
 from random import Random
-from objets import Modele, Solution
-from evaluation import EtatRecherche
-from suivi_recherche import ControleRecherche
-from recherche_locale import descente
-from metaheuristiques import voisinages, echantillon_evalue
+from .objets import Modele, Solution
+from .evaluation import EtatRecherche
+from .suivi_recherche import ControleRecherche, StatistiquesRecherche
+from .recherche_locale import descente
+from .metaheuristiques import voisinages, echantillon_evalue
 
 
 def vns(solution: Solution, modele: Modele, *, max_iterations: int = 100,
         max_evaluations_locales: int | None = 500, max_tentatives: int = 100,
         taille_bloc: int = 2, graine: int | None = None,
         max_propositions: int | None = None, duree_max: float | None = None,
-        statistiques=None, voisinages_etendus: bool = True,
+        statistiques: StatistiquesRecherche | None = None, voisinages_etendus: bool = True,
         ordre_vnd_fixe: bool = False) -> Solution:
     """Retourne le meilleur planning. Le budget global inclut la VND initiale."""
     if max_iterations < 0 or max_tentatives < 1:

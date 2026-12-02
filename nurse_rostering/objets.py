@@ -1,4 +1,8 @@
+"""Données du problème et planning compact."""
+
 from dataclasses import dataclass
+
+Affectation = int | None
 
 @dataclass
 class Poste:
@@ -23,9 +27,9 @@ class Employe:
 
 @dataclass
 class Modele:
-    h: int           # le nombre de jours de plannification
-    J: list[int]     # la liste des jours de plannification
-    W: list[int]     # les weekends de plannification
+    h: int           # le nombre de jours de planification
+    J: list[int]     # la liste des jours de planification
+    W: list[int]     # les weekends de planification
     E: list[Employe] # la liste des employés
     P: list[Poste]   # la liste des postes
 
@@ -38,7 +42,7 @@ class Solution:
     Une affectation multiple est impossible par construction. Les indices
     de poste doivent être validés par rapport au modèle avant la recherche.
     """
-    affectations: list[list[int | None]]
+    affectations: list[list[Affectation]]
 
     @classmethod
     def vide(cls, modele: Modele) -> "Solution":

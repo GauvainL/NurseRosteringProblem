@@ -2,15 +2,15 @@
 import unittest
 from random import Random
 from unittest.mock import patch
-from objets import Modele, Employe, Poste, Solution
-from contraintes import est_solution_faisable, fonction_objective
-from evaluation import EtatRecherche
-from suivi_recherche import StatistiquesRecherche
-from metaheuristiques import voisinages, mouvement_aleatoire
-from voisinages import Changement, Mouvement
-from recherche_locale import recherche_locale
-from vns import vns
-from tabou import recherche_tabou
+from nurse_rostering.objets import Modele, Employe, Poste, Solution
+from nurse_rostering.contraintes import est_solution_faisable, fonction_objective
+from nurse_rostering.evaluation import EtatRecherche
+from nurse_rostering.suivi_recherche import StatistiquesRecherche
+from nurse_rostering.metaheuristiques import voisinages, mouvement_aleatoire
+from nurse_rostering.voisinages import Changement, Mouvement
+from nurse_rostering.recherche_locale import recherche_locale
+from nurse_rostering.vns import vns
+from nurse_rostering.tabou import recherche_tabou
 
 
 class TestsEvaluation(unittest.TestCase):
@@ -84,7 +84,7 @@ class TestsEvaluation(unittest.TestCase):
             with self.assertRaises(ValueError):
                 etat.evaluer(m)
             self.assertEqual(etat.solution, self.s)
-        with patch('evaluation.contraintes_employe', side_effect=RuntimeError('test')):
+        with patch('nurse_rostering.evaluation.contraintes_employe', side_effect=RuntimeError('test')):
             with self.assertRaises(RuntimeError):
                 etat.evaluer(Mouvement((c,)))
         self.assertEqual(etat.solution, self.s)

@@ -6,14 +6,14 @@ import unittest
 from pathlib import Path
 from itertools import combinations
 from unittest.mock import patch
-from objets import Solution
-from contraintes import est_solution_faisable, fonction_objective
-from lecture_ecriture import lire_donnees
-from execution import ConfigurationRecherche, executer_recherche
-from experimentations import campagne
-from analyse_resultats import analyser, lire_csv, synthetiser
+from nurse_rostering.objets import Solution
+from nurse_rostering.contraintes import est_solution_faisable, fonction_objective
+from nurse_rostering.lecture_ecriture import lire_donnees
+from nurse_rostering.execution import ConfigurationRecherche, executer_recherche
+from nurse_rostering.experimentations import campagne
+from nurse_rostering.analyse_resultats import analyser, lire_csv, synthetiser
 
-INSTANCE = Path(__file__).parent/'Instances'/'Instance1.txt'
+INSTANCE = Path(__file__).resolve().parents[1]/'Instances'/'Instance1.txt'
 
 
 def initiale_test(modele):
@@ -95,7 +95,7 @@ class TestsExperimentations(unittest.TestCase):
             def executer(s,m,a,g,c):
                 if a=='vns': raise RuntimeError('test')
                 return executer_recherche(s,m,a,g,c)
-            with patch('experimentations.executer_recherche',side_effect=executer):
+            with patch('nurse_rostering.experimentations.executer_recherche',side_effect=executer):
                 self.assertEqual(campagne([INSTANCE],sortie,[0],('vns','tabou'),self.config,constructeur=initiale_test,exporter=False),1)
             self.assertEqual(analyser(sortie)[1],[])
             self.assertFalse((sortie/'solutions').exists())

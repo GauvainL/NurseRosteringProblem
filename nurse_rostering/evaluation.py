@@ -3,14 +3,19 @@
 L'état possède sa copie du planning. Ne pas modifier directement sa solution
 ou son modèle pendant la recherche ; accepter les mouvements via accepter().
 """
+from __future__ import annotations
+
 from collections import Counter
-from contraintes import est_solution_faisable, fonction_objective, contraintes_employe
-from voisinages import Mouvement
-from objets import Modele, Solution
+from .contraintes import est_solution_faisable, fonction_objective, contraintes_employe
+from .voisinages import Mouvement
+from .objets import Affectation, Modele, Solution
+
+VariationsCouverture = Counter[tuple[int, int]]
+SauvegardeCellule = tuple[list[Affectation], int, Affectation]
 
 
 class EtatRecherche:
-    def __init__(self, solution: Solution, modele: Modele):
+    def __init__(self, solution: Solution, modele: Modele) -> None:
         if not est_solution_faisable(solution, modele):
             raise ValueError('Solution initiale infaisable')
         self.modele = modele
@@ -18,7 +23,7 @@ class EtatRecherche:
         self.cout = fonction_objective(solution, modele)
         self._couverture = solution.effectifs(modele)
 
-    def copie(self):
+    def copie(self) -> EtatRecherche:
         """Copie indépendante sans réévaluation d'un état déjà validé."""
         autre = object.__new__(EtatRecherche)
         autre.modele = self.modele
@@ -27,9 +32,9 @@ class EtatRecherche:
         autre._couverture = [ligne.copy() for ligne in self._couverture]
         return autre
 
-    def _variations(self, mouvement):
+    def _variations(self, mouvement: Mouvement) -> tuple[VariationsCouverture, set[int]]:
         """Retourne les variations de couverture et les employés concernés."""
-        variations = Counter()
+        variations: VariationsCouverture = Counter()
         touches = mouvement.verifier(self.solution, self.modele)
         for c in mouvement.changements:
             if c.avant is not None:
@@ -38,7 +43,7 @@ class EtatRecherche:
                 variations[c.apres, c.jour] += 1
         return variations, touches
 
-    def _delta(self, mouvement, variations):
+    def _delta(self, mouvement: Mouvement, variations: VariationsCouverture) -> int:
         delta = 0
         for c in mouvement.changements:
             emp = self.modele.E[c.employe]
@@ -55,14 +60,15 @@ class EtatRecherche:
             poste_ = self.modele.P[p]
             avant = self._couverture[p][j] - poste_.u_j[j]
             apres = avant + variation
-            def penalite(ecart):
+
+            def penalite(ecart: int) -> int:
                 return max(-ecart, 0)*poste_.v_min_j[j] + max(ecart, 0)*poste_.v_max_j[j]
             delta += penalite(apres) - penalite(avant)
         return delta
 
-    def _modifier(self, mouvement):
+    def _modifier(self, mouvement: Mouvement) -> list[SauvegardeCellule]:
         """Écrit uniquement les cellules nécessaires ; retourne leur état original."""
-        sauvegarde = []
+        sauvegarde: list[SauvegardeCellule] = []
         for c in mouvement.changements:
             ligne = self.solution.affectations[c.employe]
             sauvegarde.append((ligne, c.jour, ligne[c.jour]))
