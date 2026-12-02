@@ -1,5 +1,5 @@
 """Budget partagé et statistiques de convergence des métaheuristiques."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from math import isfinite
 from time import perf_counter
 
@@ -19,6 +19,13 @@ class StatistiquesRecherche:
     convergence: list[tuple[float, int, int]] = field(default_factory=list)
 
 
+    def reinitialiser(self) -> None:
+        """Réinitialise les champs, y compris la liste de convergence."""
+        vierge = StatistiquesRecherche()
+        for champ in fields(vierge):
+            setattr(self, champ.name, getattr(vierge, champ.name))
+
+
 class ControleRecherche:
     def __init__(self, max_propositions=None, duree_max=None, statistiques=None):
         if max_propositions is not None and (not isinstance(max_propositions, int) or max_propositions < 0):
@@ -30,7 +37,7 @@ class ControleRecherche:
         self.debut = perf_counter()
         self.stats = statistiques if statistiques is not None else StatistiquesRecherche()
         # Un objet de statistiques peut être réutilisé pour une nouvelle exécution.
-        self.stats.__dict__.update(StatistiquesRecherche().__dict__)
+        self.stats.reinitialiser()
 
     def temps(self):
         return perf_counter() - self.debut

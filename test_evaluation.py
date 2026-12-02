@@ -39,8 +39,8 @@ class TestsEvaluation(unittest.TestCase):
         rng = Random(12)
         etat = EtatRecherche(self.s, self.m)
         acceptes = rejetes = 0
-        for i in range(2400):
-            mouvement = mouvement_aleatoire(etat.solution, self.m, i % 4, rng)
+        for i in range(3600):
+            mouvement = mouvement_aleatoire(etat.solution, self.m, i % 6, rng)
             if mouvement is None:
                 continue
             cout, r = self.verifier_mouvement(etat, mouvement)

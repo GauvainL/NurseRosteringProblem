@@ -19,6 +19,8 @@ class ConfigurationRecherche:
     tentatives_tabou: int = 300
     duree_tabou: int = 7
     taille_bloc: int = 2
+    voisinages_etendus: bool = True
+    ordre_vnd_fixe: bool = False
 
     def __post_init__(self):
         if self.duree_max is not None and (not isfinite(self.duree_max) or self.duree_max < 0):
@@ -52,12 +54,13 @@ def executer_recherche(initiale: Solution, modele: Modele, algorithme: str,
     stats = StatistiquesRecherche()
     params = dict(max_iterations=config.max_iterations, taille_bloc=config.taille_bloc,
                   graine=graine, max_propositions=config.max_propositions,
-                  duree_max=config.duree_max, statistiques=stats)
+                  duree_max=config.duree_max, statistiques=stats,
+                  voisinages_etendus=config.voisinages_etendus)
     depart = initiale.copie()
     debut = perf_counter()
     if algorithme == 'vns':
         solution = vns(depart, modele, max_evaluations_locales=config.max_evaluations_locales,
-                       max_tentatives=config.tentatives_vns, **params)
+                       max_tentatives=config.tentatives_vns, ordre_vnd_fixe=config.ordre_vnd_fixe, **params)
     else:
         solution = recherche_tabou(depart, modele, duree_tabou=config.duree_tabou,
                                    max_tentatives=config.tentatives_tabou, **params)

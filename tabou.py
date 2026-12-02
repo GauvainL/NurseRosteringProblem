@@ -32,11 +32,11 @@ def recherche_tabou(solution: Solution, modele: Modele, *, max_iterations: int =
                     duree_tabou: int = 7, max_tentatives: int = 300,
                     taille_bloc: int = 2, graine: int | None = None,
                     max_propositions: int | None = None, duree_max: float | None = None,
-                    statistiques=None) -> Solution:
+                    statistiques=None, voisinages_etendus: bool = True) -> Solution:
     """Meilleur voisin admissible, sans copie pour chaque proposition."""
     if max_iterations < 0 or duree_tabou < 1 or max_tentatives < 1:
         raise ValueError('Budget ou durée tabou invalide')
-    voisinages(taille_bloc)
+    familles = voisinages(taille_bloc, etendus=voisinages_etendus)
     controle = ControleRecherche(max_propositions, duree_max, statistiques)
     rng = Random(graine)
     courant = EtatRecherche(solution, modele)
@@ -50,7 +50,7 @@ def recherche_tabou(solution: Solution, modele: Modele, *, max_iterations: int =
         controle.stats.iterations += 1
         memoire = {a: fin for a, fin in memoire.items() if fin > iteration}
         choix = None
-        for m, cout in echantillon_evalue(courant, rng, controle, max_tentatives, taille_bloc):
+        for m, cout in echantillon_evalue(courant, rng, controle, max_tentatives, taille_bloc, familles=familles):
             if admissible(m, memoire, iteration, cout, meilleur_cout):
                 if choix is None or cout < choix[0]:
                     choix = (cout, m)

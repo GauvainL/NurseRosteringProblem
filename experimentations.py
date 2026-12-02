@@ -152,6 +152,10 @@ def arguments_communs(parser):
     parser.add_argument('--tentatives-tabou', type=int, default=300)
     parser.add_argument('--duree-tabou', type=int, default=7)
     parser.add_argument('--taille-bloc', type=int, default=2)
+    parser.add_argument('--voisinages-classiques', action='store_true',
+                        help='Limiter les recherches aux quatre voisinages historiques')
+    parser.add_argument('--ordre-vnd-fixe', action='store_true',
+                        help='Désactiver les permutations aléatoires de la VND')
     parser.add_argument('--sans-ros', action='store_true')
 
 
@@ -161,7 +165,8 @@ def configuration(args):
         max_propositions=args.propositions, max_iterations=args.iterations,
         max_evaluations_locales=args.evaluations_locales, tentatives_vns=args.tentatives_vns,
         tentatives_tabou=args.tentatives_tabou, duree_tabou=args.duree_tabou,
-        taille_bloc=args.taille_bloc)
+        taille_bloc=args.taille_bloc, voisinages_etendus=not args.voisinages_classiques,
+        ordre_vnd_fixe=args.ordre_vnd_fixe)
 
 
 def lancer(args, instances, graines, prefixe):

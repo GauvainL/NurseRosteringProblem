@@ -5,7 +5,7 @@ ou son modèle pendant la recherche ; accepter les mouvements via accepter().
 """
 from collections import Counter
 from contraintes import est_solution_faisable, fonction_objective, contraintes_employe
-from voisinages import Mouvement, poste
+from voisinages import Mouvement
 from objets import Modele, Solution
 
 
@@ -30,19 +30,8 @@ class EtatRecherche:
     def _variations(self, mouvement):
         """Retourne les variations de couverture et les employés concernés."""
         variations = Counter()
-        touches = set()
-        vus = set()
-        m = self.modele
+        touches = mouvement.verifier(self.solution, self.modele)
         for c in mouvement.changements:
-            if not (0 <= c.employe < len(m.E) and 0 <= c.jour < m.h):
-                raise IndexError('Coordonnées invalides')
-            if c.apres is not None and (type(c.apres) is not int or not 0 <= c.apres < len(m.P)):
-                raise IndexError('Poste invalide')
-            cle = c.employe, c.jour
-            if cle in vus or poste(self.solution, *cle) != c.avant:
-                raise ValueError('Mouvement incompatible avec la solution')
-            vus.add(cle)
-            touches.add(c.employe)
             if c.avant is not None:
                 variations[c.avant, c.jour] -= 1
             if c.apres is not None:
