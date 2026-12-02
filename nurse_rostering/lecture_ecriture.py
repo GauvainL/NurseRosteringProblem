@@ -2,6 +2,7 @@
 
 import os
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from xml.dom import minidom
 from . import objets
 
@@ -160,12 +161,12 @@ def sauvegarder_solution_ros(
         "xsi:noNamespaceSchemaLocation": "Roster.xsd"
     })
 
-    # Nom du fichier d'instance de référence
+    # Chemin de l'instance ROS relatif au répertoire de la solution exportée.
     sched_file = ET.SubElement(roster, "SchedulingPeriodFile")
-    # On garde de préférence uniquement le nom de base du fichier pour la portabilité
-
-    instance_file_path = os.path.basename(instance_file_path).removesuffix(".txt") + ".ros"
-    sched_file.text = instance_file_path
+    sched_file.text = os.path.relpath(
+        Path(instance_file_path).with_suffix(".ros").resolve(),
+        start=Path(output_name).resolve().parent,
+    )
 
     nb_employes = len(id_to_staff)
 
