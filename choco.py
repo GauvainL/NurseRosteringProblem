@@ -1,4 +1,5 @@
-from objets import *
+from objets import Modele, Solution
+from contraintes import est_solution_faisable
 import pychoco
 
 
@@ -11,12 +12,15 @@ def creer_template_choco(probleme: Modele) -> tuple[pychoco.Model, list[list[lis
     n_p = len(probleme.P)
     n_w = len(probleme.W)
 
-    if len(probleme.J) != h:
+    if h <= 0 or probleme.J != list(range(h)):
         raise ValueError("Modele.J doit contenir exactement h jours")
     if h % 7 != 0:
         raise ValueError("L'horizon de planification doit être un multiple de 7")
-    if n_w != h // 7:
+    if probleme.W != list(range(h // 7)):
         raise ValueError("Modele.W est incohérent avec l'horizon de planification")
+
+    if not n_p or not n_e:
+        raise ValueError("Le modèle doit contenir des postes et des employés")
 
     # Correspondance entre les identifiants de jours du modèle métier
     # et leurs indices 0..h-1 dans les tableaux PyChoco.
@@ -191,52 +195,68 @@ def creer_template_choco(probleme: Modele) -> tuple[pychoco.Model, list[list[lis
     return modele, x_ejp, t_ew
 
 
-def creer_modele_choco(
-        solution: Solution,
-        modele  : Modele,
-        coord   : list[tuple[int, int, int]]) -> tuple[pychoco.Model, list[list[list[bool]]], list[list[bool]]]:
-
-    template, x_ejp, t_ew = creer_template_choco(modele)
-
+def _verifier_coordonnees(probleme: Modele, coord):
     for p, j, e in coord:
-        template.arithm(solution.x_ejp[p][j][e], "=", x_ejp[p][j][e]).post()
+        if not (0 <= p < len(probleme.P) and 0 <= j < probleme.h and 0 <= e < len(probleme.E)):
+            raise IndexError(f"Coordonnée invalide : {(p, j, e)}")
+        yield p, j, e
 
+
+def creer_modele_choco(solution: Solution, modele: Modele,
+                       coord: list[tuple[int, int, int]]):
+    """Construit un modèle en fixant les coordonnées (p,j,e) de coord."""
+    if not solution.dimensions_valides(len(modele.P), modele.h, len(modele.E)) or not solution.valeurs_valides():
+        raise ValueError("Solution de départ invalide")
+    fixes = list(_verifier_coordonnees(modele, coord))
+    template, x_ejp, t_ew = creer_template_choco(modele)
+    for p, j, e in fixes:
+        template.arithm(x_ejp[p][j][e], "=", int(solution.x_ejp[p][j][e])).post()
     return template, x_ejp, t_ew
 
 
-def recompleter_solution(
-        probleme: Modele,
-        x_ejp   : list[list[list]],
-        t_ew    : list[list],
-        sol     : Solution                   | None = None,
-        coord   : list[tuple[int, int, int]] | None = None) -> Solution:
+def recompleter_solution(probleme: Modele, x_ejp: list[list[list]],
+                         t_ew: list[list], sol: Solution | None = None,
+                         coord: list[tuple[int, int, int]] | None = None) -> Solution:
+    """Extrait une solution après solve() réussi, sans modifier sol.
 
-    n_p = len(probleme.P)
-    n_j = probleme.h
-    n_e = len(probleme.E)
-    n_w = len(probleme.W)
+    coord désigne les coordonnées à actualiser, et non celles à fixer.
+    Les autres coordonnées doivent correspondre à la solution du solveur.
+    t_ew reste accepté pour compatibilité ; il est dérivé des affectations.
+    """
+    n_p, h, n_e = len(probleme.P), probleme.h, len(probleme.E)
+    if any(v.get_lb() != v.get_ub() for poste in x_ejp for jour in poste for v in jour):
+        raise ValueError("Les variables doivent être instanciées après une résolution réussie")
+    extraite = Solution([[[bool(x_ejp[p][j][e].get_value()) for e in range(n_e)]
+                          for j in range(h)] for p in range(n_p)])
+    if coord is not None:
+        if sol is None or not sol.dimensions_valides(n_p, h, n_e) or not sol.valeurs_valides():
+            raise ValueError("Une reconstruction partielle exige une solution valide en entrée")
+        mobiles = set(_verifier_coordonnees(probleme, coord))
+        for p in range(n_p):
+            for j in range(h):
+                for e in range(n_e):
+                    if (p,j,e) not in mobiles and sol.x_ejp[p][j][e] != extraite.x_ejp[p][j][e]:
+                        raise ValueError("Une affectation hors des coordonnées à actualiser a changé")
+    if not est_solution_faisable(extraite, probleme):
+        raise ValueError("Solution extraite infaisable")
+    return extraite
 
-    if sol is None:
-        sol = Solution()
 
-    if coord is None:
-        sol.x_ejp = [[[bool(x_ejp[p][j][e].get_value()) for e in range(n_e)] for j in range(n_j)] for p in range(n_p)]
-    else:
-        if not hasattr(sol, "x_ejp"):
-            raise ValueError("Une reconstruction partielle nécessite une solution existante")
+def construire_solution_faisable(probleme: Modele) -> Solution | None:
+    """Retourne une première solution faisable, ou None si aucune n'existe."""
+    modele, x_ejp, t_ew = creer_template_choco(probleme)
+    if not modele.get_solver().solve():
+        return None
+    return recompleter_solution(probleme, x_ejp, t_ew)
 
-        for p, j, e in coord:
-            sol.x_ejp[p][j][e] = bool(x_ejp[p][j][e].get_value())
 
-    sol.t_ew   = [[bool(t_ew[w][e].get_value()) for e in range(n_e)] for w in range(n_w)]
-    sol.y_jp_m = [[0 for _ in range(n_j)] for _ in range(n_p)]
-    sol.y_jp_e = [[0 for _ in range(n_j)] for _ in range(n_p)]
-
-    for p, poste in enumerate(probleme.P):
-        for j in range(n_j):
-            affectes         = sum(sol.x_ejp[p][j][e] for e in range(n_e))
-            requis           = poste.u_j[j]
-            sol.y_jp_m[p][j] = max(requis - affectes, 0)
-            sol.y_jp_e[p][j] = max(affectes - requis, 0)
-
-    return sol
+def reparer_solution(probleme: Modele, solution: Solution,
+                     coord_modifiables: list[tuple[int, int, int]]) -> Solution | None:
+    """Libère uniquement les coordonnées indiquées ; ne modifie pas solution."""
+    mobiles = set(_verifier_coordonnees(probleme, coord_modifiables))
+    fixes = [(p,j,e) for p in range(len(probleme.P)) for j in range(probleme.h)
+             for e in range(len(probleme.E)) if (p,j,e) not in mobiles]
+    modele, x_ejp, t_ew = creer_modele_choco(solution, probleme, fixes)
+    if not modele.get_solver().solve():
+        return None
+    return recompleter_solution(probleme, x_ejp, t_ew, solution, list(mobiles))
