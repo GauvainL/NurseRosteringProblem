@@ -1,6 +1,6 @@
-"""Point d’entrée historique ; logique dans nurse_rostering.main."""
+"""Point d’entrée unifié ; les anciennes commandes restent acceptées."""
 
-from nurse_rostering.main import main
+from nurse_rostering.cli import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -34,7 +34,7 @@ class TestsOrganisation(unittest.TestCase):
 
     def test_scripts_historiques(self) -> None:
         for script, option in (
-            ("main.py", "--duree-initialisation"),
+            ("main.py", "resoudre"),
             ("experimentations.py", "--graines"),
             ("analyse_resultats.py", "--graphiques"),
         ):
@@ -44,7 +44,7 @@ class TestsOrganisation(unittest.TestCase):
 
     def test_module_executable(self) -> None:
         for module, option in (
-            ("nurse_rostering", "--graine"),
+            ("nurse_rostering", "comparer"),
             ("nurse_rostering.experimentations", "--instances"),
             ("nurse_rostering.analyse_resultats", "--graphiques"),
         ):

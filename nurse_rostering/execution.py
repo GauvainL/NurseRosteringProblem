@@ -10,6 +10,10 @@ from .tabou import recherche_tabou
 from .hybride import STRATEGIES_HYBRIDES, recherche_hybride
 
 
+ALGORITHMES = ("vns", "tabou", "hybride")
+GROUPES_ALGORITHMES = {"les-deux": ALGORITHMES[:2], "tous": ALGORITHMES}
+
+
 @dataclass(frozen=True)
 class ConfigurationRecherche:
     duree_max: float | None = 10.0
@@ -51,7 +55,7 @@ def executer_recherche(initiale: Solution, modele: Modele, algorithme: str,
     La copie protège la solution commune, même si une future méthode la modifie.
     Le résultat est vérifié indépendamment des caches d’évaluation.
     """
-    if algorithme not in ('vns', 'tabou', 'hybride'):
+    if algorithme not in ALGORITHMES:
         raise ValueError(f'Algorithme inconnu : {algorithme}')
     if not est_solution_faisable(initiale, modele):
         raise ValueError('Solution initiale infaisable')

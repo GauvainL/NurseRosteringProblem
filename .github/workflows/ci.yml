@@ -33,6 +33,6 @@ jobs:
       - name: Tests unitaires et intégration
         run: python -m unittest discover -v
       - name: Vérification de bout en bout avec PyChoco
-        run: python main.py Instances/Instance1.txt --duree-initialisation 60 --propositions 500 --sans-ros --sortie Resultats/ci
-      - name: Vérification de l'analyse
-        run: python analyse_resultats.py Resultats/ci --graphiques
+        run: nrp comparer 1 --graines 0 --duree-initialisation 60 --propositions 500 --sans-ros --sortie Resultats/ci --graphiques
+      - name: Vérification de l'analyse autonome
+        run: nrp analyser Resultats/ci --sortie Resultats/ci/analyse_bis

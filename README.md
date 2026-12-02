@@ -2,8 +2,8 @@
 
 Projet de résolution du problème de planification du personnel infirmier (sujet dans
 [`sujet.pdf`](sujet.pdf)). Le moteur construit un planning faisable à l'aide de
-PyChoco, puis minimise les pénalités de préférences et de couverture avec deux
-métaheuristiques : **Variable Neighborhood Search (VNS)** et **recherche tabou**.
+PyChoco, puis minimise les pénalités de préférences et de couverture avec la **Variable Neighborhood Search (VNS)**, la **recherche tabou** et leur
+combinaison **hybride**.
 
 ## Installation
 
@@ -22,75 +22,145 @@ Ruff. `python -m pip install -e .` installe le moteur seul, sans le solveur nati
 La version 0.4.0 est une cible explicite pour les tests d'intégration, et non une
 version déjà validée dans tous les environnements.
 
-## Résoudre une instance
+## Interface unifiée
+
+Après l'installation (ou après mise à jour des points d'entrée, relancer
+`python -m pip install -e .`), une seule commande est à retenir : `nrp`.
+Sans installation du package, les mêmes sous-commandes fonctionnent avec
+`python main.py` ou `python -m nurse_rostering` (les dépendances restent nécessaires).
 
 ```bash
-python main.py Instances/Instance1.txt --duree-initialisation 60 --duree 5
+nrp --help
+nrp resoudre 1
+nrp comparer 1-10 --duree 30
+nrp analyser Resultats/pilote --graphiques
 ```
 
-Le programme construit une solution initiale commune, puis lance chaque algorithme
-avec cinq secondes de recherche. Le délai de construction initiale est partagé
-par les sous-modèles individuels. Les limites de temps sont coopératives.
+| Sous-commande | Algorithme par défaut | Graines par défaut |
+| --- | --- | --- |
+| `resoudre` | hybride | 42 |
+| `comparer` | vns, tabou, hybride | 0 à 4 |
+| `analyser` | résultats existants | — |
+
+Les deux commandes de recherche acceptent une ou plusieurs instances. Elles
+lancent une même campagne avec des valeurs par défaut adaptées à l'objectif.
+Chaque méthode et chaque graine reçoit son propre budget de recherche. Une
+solution initiale commune est construite une seule fois par instance.
+Le budget d'initialisation par défaut de la nouvelle interface est 60 secondes,
+et celui de recherche 10 secondes. Ces délais sont coopératifs.
+
+### Sélection des instances et des graines
 
 ```bash
-# Une seule méthode, avec un budget de propositions reproductible
-python main.py Instances/Instance1.txt --algorithme vns --propositions 10000 --graine 42
-
-# Autre point d'entrée, sans changement des arguments
-python -m nurse_rostering Instances/Instance1.txt --duree 5
+nrp resoudre 1-10
+nrp resoudre 1 4 8
+nrp comparer "1-3,7,10" --graines 0-9
+nrp comparer toutes --graines 0-4
+nrp resoudre Instances/Instance1.txt
 ```
 
-Après installation, `nrp`, `nrp-experimentations` et `nrp-analyse` donnent accès aux
-mêmes interfaces que les trois scripts en racine. Consulter `--help` pour les options.
+Les plages sont inclusives, et `toutes` sélectionne explicitement les 24 instances.
+Les doublons et les fichiers manquants sont rejetés avant la campagne. Les
+numéros de graines de la nouvelle interface sont des entiers non négatifs.
 
-## Métaheuristique hybride
+### Options courantes
 
-L'hybride transmet le meilleur planning de chaque phase à la suivante. Trois
-stratégies sont disponibles : `vns-tabou`, `tabou-vns` et `alternance` (par défaut,
-deux couples VNS/tabou, réglables par `--cycles-hybrides`). Les budgets de temps,
-propositions et itérations sont partagés entre les phases, et le reliquat est
-redistribué. Les états internes et les sous-graines sont renouvelés à chaque phase.
+| Option | Effet |
+| --- | --- |
+| `-a`, `--algorithme` | `vns`, `tabou`, `hybride`, `tous`, `les-deux` ou liste séparée par virgules |
+| `-t`, `--duree` | Secondes par recherche |
+| `-p`, `--propositions` | Nombre maximal de propositions par recherche |
+| `-g`, `--graines` | Graine, plage ou liste ; `--graine` est aussi accepté |
+| `-o`, `--sortie` | Nouveau dossier de résultats |
+| `--graphiques` | Ajoute les figures à l'analyse automatique |
+| `--sans-ros` | Désactive les exports de plannings |
+| `--duree-initialisation` | Budget coopératif par instance (60 s par défaut) |
 
 ```bash
-python main.py Instances/Instance1.txt --algorithme hybride --duree 30 --strategie-hybride vns-tabou
-python main.py Instances/Instance1.txt --algorithme hybride --propositions 10000 --graine 42 --cycles-hybrides 3
-python experimentations.py --instances 1 2 3 --algorithme tous --duree 10 --sortie Resultats/comparaison_hybride
-python analyse_resultats.py Resultats/comparaison_hybride --graphiques
+nrp resoudre 1 -a vns -p 10000 -g 42
+nrp resoudre 1-10 -a hybride -t 120
+nrp comparer 1-10 -t 30 -g 0-4 -o Resultats/pilote --graphiques
 ```
 
-`les-deux` conserve son comportement historique (comparaison indépendante VNS et
-tabou). `tous` ajoute l'hybride, avec le même budget par méthode. L'analyse conserve
-le CSV VNS/tabou et produit `comparaisons_hybrides.csv` pour les paires réussies
-hybride/VNS et hybride/tabou. La convergence est cumulée sur toutes les phases.
-Les budgets temporels demeurent coopératifs. Une phase n'est pas reprise avec son
-ancien état interne ; multiplier les cycles peut donc pénaliser l'intensification.
+`-p` seul désactive le budget temporel de recherche ; `-p` et `-t` peuvent
+être combinés et le premier budget atteint arrête la recherche. Un budget de
+propositions est reproductible pour une configuration et une initiale identiques.
+`comparer` n'exécute pas les algorithmes en chaîne : ils partent de la même initiale.
+`les-deux` sélectionne seulement les deux méthodes historiques. L'hybride, au contraire,
+transmet son meilleur planning d'une phase à la suivante dans un budget partagé.
 
-## Expérimentations
+### Configuration avancée
+
+Les réglages internes n'encombrent plus la ligne de commande. Copier
+[`configuration.exemple.toml`](configuration.exemple.toml) si nécessaire et
+modifier seulement les valeurs voulues, dans la table `[recherche]` :
+
+```toml
+[recherche]
+strategie_hybride = "alternance"
+cycles_hybrides = 5
+duree_tabou = 10
+taille_bloc = 3
+```
 
 ```bash
-python experimentations.py --instances 1 2 3 --graines 0 1 2 --duree-initialisation 60 --duree 5 --sortie Resultats/pilote
-python analyse_resultats.py Resultats/pilote --graphiques
+nrp resoudre 1-10 -t 120 --config reglages.toml
 ```
 
-Sans `--instances`, les 24 instances sont sélectionnées. Un dossier de campagne doit
-être nouveau ; les résultats sont écrits progressivement et une campagne interrompue
-n'est pas automatiquement reprise. Les fichiers générés sous `Resultats/` sont ignorés
-par Git. Les instances et le sujet restent suivis à leurs emplacements d'origine.
+Le fichier est facultatif et n'est jamais chargé implicitement. Les paramètres
+non renseignés utilisent `ConfigurationRecherche`. Les clés inconnues et les
+types incohérents sont refusés. `-t` ou `-p` sur la ligne de commande remplace
+l'ensemble des budgets de temps/propositions du TOML (les autres paramètres
+sont conservés). Dans le TOML, `max_propositions` seul désactive le temps par
+défaut ; pour cumuler les deux limites, renseigner aussi `duree_max`.
+Les trois stratégies hybrides sont `vns-tabou`, `tabou-vns` et `alternance`
+(deux couples par défaut). Le manifeste contient les valeurs effectives.
+
+Pour une étude d'ablation, utiliser `voisinages_etendus = false` pour les quatre
+voisinages historiques ou `ordre_vnd_fixe = true` pour l'ordre déterministe.
+L'hybride réinitialise ses états internes à chaque phase ; multiplier les cycles
+peut pénaliser l'intensification.
+
+### Exploiter les résultats
+
+Les deux sous-commandes de recherche génèrent automatiquement une analyse CSV,
+même si une partie des recherches échoue. Ajouter `--graphiques` pour les figures
+Matplotlib. Un dossier de campagne doit être nouveau. Les résultats sont écrits
+progressivement ; il n'y a pas encore de reprise automatique.
 
 | Sortie | Contenu |
 | --- | --- |
 | `configuration.json` | Paramètres, environnement, graines et révision Git |
 | `resultats.csv` | Coûts, durées, compteurs, motifs d'arrêt et erreurs |
 | `convergence.csv` | Meilleurs coûts observés au fil de la recherche |
-| `solutions/` | Plannings ROS exportés, sauf `--sans-ros` |
+| `solutions/` | Plannings ROS de chaque recherche, sauf `--sans-ros` |
 | `analyse/` | Synthèses, comparaisons appariées, graphiques facultatifs |
 
-Pour comparer les méthodes, réutiliser la même solution initiale, les mêmes graines
-et des budgets temporels identiques. Les propositions ne coûtent pas toutes autant.
-Pour une étude d'ablation, utiliser `--voisinages-classiques` (quatre voisinages) ou
-`--ordre-vnd-fixe` (ordre de parcours déterministe). Les six voisinages sont activés
-par défaut pour la VNS et la recherche tabou. Les paires incomplètes sont exclues des
-comparaisons. Ne pas agréger les coûts bruts de différentes instances.
+```bash
+nrp analyser Resultats/pilote --graphiques
+```
+
+Si `analyse/` existe déjà, cette commande crée un nouveau dossier d'analyse
+horodaté, sans écraser les résultats. `--sortie` permet de nommer ce dossier.
+Les paires incomplètes sont exclues des comparaisons. Ne pas agréger les coûts
+bruts de différentes instances. Pour comparer scientifiquement les méthodes,
+utiliser des graines prédéfinies et un budget temporel commun ; les propositions
+n'ont pas toutes le même coût. Les fichiers générés sous `Resultats/` restent ignorés par Git.
+
+### Compatibilité
+
+Les anciens scripts et leurs paramètres sont conservés :
+
+```bash
+python main.py Instances/Instance1.txt --algorithme les-deux --duree 5
+python experimentations.py --instances 1 2 3 --graines 0 1 2 --duree 5
+python analyse_resultats.py Resultats/pilote --graphiques --sortie Resultats/pilote/analyse_bis
+```
+
+Les anciens points d'entrée `nrp-experimentations` et `nrp-analyse` restent
+également disponibles, mais les sous-commandes de `nrp` sont désormais recommandées.
+Les anciennes commandes gardent leurs propres valeurs par défaut et n'analysent
+pas automatiquement les résultats.
 
 ## Architecture
 
@@ -110,14 +180,16 @@ NurseRosteringProblem/
 │   ├── vns.py / tabou.py         # métaheuristiques
 │   ├── hybride.py               # composition à budget partagé
 │   ├── execution.py             # exécution et vérifications indépendantes
-│   ├── main.py                  # CLI unitaire
+│   ├── cli.py                   # interface unifiée
+│   ├── main.py                  # CLI unitaire historique
 │   ├── experimentations.py       # CLI de campagne
 │   └── analyse_resultats.py      # synthèses et figures
 ├── tests/                      # tests unitaires et d'intégration
-├── main.py                     # point d'entrée historique
+├── main.py                     # point d'entrée unifié
 ├── experimentations.py         # point d'entrée historique
 ├── analyse_resultats.py         # point d'entrée historique
 ├── .github/workflows/ci.yml
+├── configuration.exemple.toml   # réglages avancés facultatifs
 └── pyproject.toml
 ```
 

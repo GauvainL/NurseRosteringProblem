@@ -16,7 +16,7 @@ graphiques = ["matplotlib>=3.8,<4"]
 dev = ["ruff==0.15.15"]
 
 [project.scripts]
-nrp = "nurse_rostering.main:main"
+nrp = "nurse_rostering.cli:main"
 nrp-experimentations = "nurse_rostering.experimentations:main"
 nrp-analyse = "nurse_rostering.analyse_resultats:main"
 

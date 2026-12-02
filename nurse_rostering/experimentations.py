@@ -16,7 +16,10 @@ from math import isfinite
 from time import perf_counter
 from .contraintes import est_solution_faisable, fonction_objective
 from .lecture_ecriture import lire_donnees, sauvegarder_solution_ros
-from .execution import ConfigurationRecherche, construire_initiale, executer_recherche
+from .execution import (
+    ALGORITHMES, GROUPES_ALGORITHMES, ConfigurationRecherche,
+    construire_initiale, executer_recherche,
+)
 from .objets import Solution
 from .hybride import STRATEGIES_HYBRIDES
 
@@ -70,7 +73,7 @@ def campagne(
         raise ValueError('Campagne vide')
     if len({p.stem for p in instances}) != len(instances) or len(set(graines)) != len(graines):
         raise ValueError('Noms d’instances ou graines dupliqués')
-    if len(set(algorithmes)) != len(algorithmes) or set(algorithmes) - {'vns', 'tabou', 'hybride'}:
+    if len(set(algorithmes)) != len(algorithmes) or set(algorithmes) - set(ALGORITHMES):
         raise ValueError('Algorithmes invalides ou dupliqués')
     sortie = Path(sortie)
     sortie.mkdir(parents=True, exist_ok=False)
@@ -157,7 +160,7 @@ def campagne(
 
 def arguments_communs(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--sortie', type=Path, help='Nouveau dossier de résultats (ne doit pas exister)')
-    parser.add_argument('--algorithme', choices=('vns', 'tabou', 'hybride', 'les-deux', 'tous'), default='les-deux')
+    parser.add_argument('--algorithme', choices=(*ALGORITHMES, *GROUPES_ALGORITHMES), default='les-deux')
     parser.add_argument('--duree', type=float, help='Budget temporel par recherche (10 s par défaut sans --propositions)')
     parser.add_argument('--duree-initialisation', type=float,
                         help='Budget coopératif de construction initiale par instance (secondes)')
@@ -192,16 +195,27 @@ def configuration(args: argparse.Namespace) -> ConfigurationRecherche:
 def lancer(
     args: argparse.Namespace, instances: Iterable[Path], graines: Iterable[int], prefixe: str
 ) -> int:
-    algorithmes = {'les-deux': ('vns', 'tabou'), 'tous': ('vns', 'tabou', 'hybride')}.get(
+    algorithmes = GROUPES_ALGORITHMES.get(
         args.algorithme, (args.algorithme,))
     sortie = args.sortie or Path('Resultats') / (prefixe+'_'+datetime.now().strftime('%Y%m%d_%H%M%S_%f'))
     config = configuration(args)
+    return lancer_campagne(instances, sortie, graines, algorithmes, config,
+                           exporter=not args.sans_ros,
+                           duree_initialisation_max=args.duree_initialisation)
+
+
+def lancer_campagne(
+    instances: Iterable[Path], sortie: Path, graines: Iterable[int],
+    algorithmes: Iterable[str], config: ConfigurationRecherche, *,
+    exporter: bool = True, duree_initialisation_max: float | None = None,
+) -> int:
+    """Point d'entrée partagé par les interfaces historique et unifiée."""
     try:
-        import_module(".choco", __package__)  # Vérification avant la campagne.
+        import_module(".choco", __package__)
     except ImportError as exc:
         raise ValueError(f'PyChoco indisponible : {exc}. Installer pychoco dans cet environnement Python.') from exc
     echecs = campagne(instances, sortie, graines, algorithmes, config,
-                       exporter=not args.sans_ros, duree_initialisation_max=args.duree_initialisation)
+                       exporter=exporter, duree_initialisation_max=duree_initialisation_max)
     print(f'Résultats : {sortie} ({echecs} exécution(s) en échec)')
     return int(echecs != 0)
 
