@@ -161,12 +161,15 @@ def sauvegarder_solution_ros(
         "xsi:noNamespaceSchemaLocation": "Roster.xsd"
     })
 
-    # Chemin de l'instance ROS relatif au répertoire de la solution exportée.
+    # Préférer un chemin relatif pour que le dossier reste transportable.
     sched_file = ET.SubElement(roster, "SchedulingPeriodFile")
-    sched_file.text = os.path.relpath(
-        Path(instance_file_path).with_suffix(".ros").resolve(),
-        start=Path(output_name).resolve().parent,
-    )
+    instance_ros = Path(instance_file_path).with_suffix(".ros").resolve()
+    dossier_solution = Path(output_name).resolve().parent
+    try:
+        sched_file.text = os.path.relpath(instance_ros, start=dossier_solution)
+    except ValueError:
+        # Sous Windows, aucun chemin relatif ne relie deux lecteurs différents.
+        sched_file.text = str(instance_ros)
 
     nb_employes = len(id_to_staff)
 

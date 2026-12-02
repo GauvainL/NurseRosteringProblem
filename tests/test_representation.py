@@ -109,6 +109,39 @@ class TestsRepresentation(unittest.TestCase):
             self.assertEqual([(a.findtext('Day'), a.findtext('Shift'))
                               for a in racine.findall('Employee/Assign')], [('0','D'),('2','N')])
 
+    def test_export_chemin_relatif(self):
+        s = Solution([[None] * 7])
+        with tempfile.TemporaryDirectory() as d:
+            dossier = Path(d)
+            instance = dossier / 'Instances' / 'Instance1.txt'
+            instance.parent.mkdir()
+            instance.with_suffix('.ros').touch()
+            fichier = dossier / 'Resultats' / 'solutions' / 'solution.ros'
+            fichier.parent.mkdir(parents=True)
+            sauvegarder_solution_ros(s, str(instance), str(fichier), ['A'], ['D'], 7)
+            reference = ET.parse(fichier).getroot().findtext('SchedulingPeriodFile')
+            self.assertIsNotNone(reference)
+            self.assertFalse(Path(reference).is_absolute())
+            self.assertEqual((fichier.parent / reference).resolve(),
+                             instance.with_suffix('.ros').resolve())
+
+    def test_export_chemin_absolu_si_lecteurs_distincts(self):
+        s = Solution([[None] * 7])
+        with tempfile.TemporaryDirectory() as d:
+            dossier = Path(d)
+            instance = dossier / 'Instance1.txt'
+            fichier = dossier / 'solution.ros'
+            # Simule la même exception que ntpath.relpath entre C: et D:,
+            # indépendamment du système et des lecteurs disponibles.
+            with patch('nurse_rostering.lecture_ecriture.os.path.relpath',
+                       side_effect=ValueError('Lecteurs différents')) as relpath:
+                sauvegarder_solution_ros(s, str(instance), str(fichier), ['A'], ['D'], 7)
+            relpath.assert_called_once_with(instance.with_suffix('.ros').resolve(),
+                                           start=fichier.resolve().parent)
+            reference = ET.parse(fichier).getroot().findtext('SchedulingPeriodFile')
+            self.assertEqual(reference, str(instance.with_suffix('.ros').resolve()))
+            self.assertTrue(Path(reference).is_absolute())
+
     def test_mouvements_rejettent_les_booleens(self):
         m = modele_test()
         s = Solution.vide(m)

@@ -97,7 +97,10 @@ Les campagnes interrompues ne reprennent pas automatiquement ; les résultats d�
 Les comparaisons excluent les exécutions échouées ou non enregistrées. Les coûts
 bruts ne sont pas agrégés entre instances de tailles différentes. Les meilleurs
 résultats observés ne démontrent pas l'optimalité. Le visualiseur fourni avec le
-sujet utilise les `.ros`, dont le chemin d'instance est relatif au fichier solution.
+sujet utilise les `.ros`, dont le chemin d'instance est relatif au fichier solution
+quand c'est possible. Sous Windows, si l'instance et la solution sont sur des lecteurs
+différents, un chemin absolu est utilisé ; il faudra le mettre à jour si les fichiers
+sont déplacés.
 Les données brutes des anciennes campagnes restent analysables ; les colonnes
 et le contenu des CSV d'analyse ont été unifiés.
 

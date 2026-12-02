@@ -1,0 +1,82 @@
+diff --git a/nurse_rostering/lecture_ecriture.py b/nurse_rostering/lecture_ecriture.py
+--- a/nurse_rostering/lecture_ecriture.py
++++ b/nurse_rostering/lecture_ecriture.py
+@@ -161,12 +161,15 @@
+         "xsi:noNamespaceSchemaLocation": "Roster.xsd"
+     })
+ 
+-    # Chemin de l'instance ROS relatif au répertoire de la solution exportée.
++    # Préférer un chemin relatif pour que le dossier reste transportable.
+     sched_file = ET.SubElement(roster, "SchedulingPeriodFile")
+-    sched_file.text = os.path.relpath(
+-        Path(instance_file_path).with_suffix(".ros").resolve(),
+-        start=Path(output_name).resolve().parent,
+-    )
++    instance_ros = Path(instance_file_path).with_suffix(".ros").resolve()
++    dossier_solution = Path(output_name).resolve().parent
++    try:
++        sched_file.text = os.path.relpath(instance_ros, start=dossier_solution)
++    except ValueError:
++        # Sous Windows, aucun chemin relatif ne relie deux lecteurs différents.
++        sched_file.text = str(instance_ros)
+ 
+     nb_employes = len(id_to_staff)
+ 
+diff --git a/tests/test_representation.py b/tests/test_representation.py
+--- a/tests/test_representation.py
++++ b/tests/test_representation.py
+@@ -109,6 +109,39 @@
+             self.assertEqual([(a.findtext('Day'), a.findtext('Shift'))
+                               for a in racine.findall('Employee/Assign')], [('0','D'),('2','N')])
+ 
++    def test_export_chemin_relatif(self):
++        s = Solution([[None] * 7])
++        with tempfile.TemporaryDirectory() as d:
++            dossier = Path(d)
++            instance = dossier / 'Instances' / 'Instance1.txt'
++            instance.parent.mkdir()
++            instance.with_suffix('.ros').touch()
++            fichier = dossier / 'Resultats' / 'solutions' / 'solution.ros'
++            fichier.parent.mkdir(parents=True)
++            sauvegarder_solution_ros(s, str(instance), str(fichier), ['A'], ['D'], 7)
++            reference = ET.parse(fichier).getroot().findtext('SchedulingPeriodFile')
++            self.assertIsNotNone(reference)
++            self.assertFalse(Path(reference).is_absolute())
++            self.assertEqual((fichier.parent / reference).resolve(),
++                             instance.with_suffix('.ros').resolve())
++
++    def test_export_chemin_absolu_si_lecteurs_distincts(self):
++        s = Solution([[None] * 7])
++        with tempfile.TemporaryDirectory() as d:
++            dossier = Path(d)
++            instance = dossier / 'Instance1.txt'
++            fichier = dossier / 'solution.ros'
++            # Simule la même exception que ntpath.relpath entre C: et D:,
++            # indépendamment du système et des lecteurs disponibles.
++            with patch('nurse_rostering.lecture_ecriture.os.path.relpath',
++                       side_effect=ValueError('Lecteurs différents')) as relpath:
++                sauvegarder_solution_ros(s, str(instance), str(fichier), ['A'], ['D'], 7)
++            relpath.assert_called_once_with(instance.with_suffix('.ros').resolve(),
++                                           start=fichier.resolve().parent)
++            reference = ET.parse(fichier).getroot().findtext('SchedulingPeriodFile')
++            self.assertEqual(reference, str(instance.with_suffix('.ros').resolve()))
++            self.assertTrue(Path(reference).is_absolute())
++
+     def test_mouvements_rejettent_les_booleens(self):
+         m = modele_test()
+         s = Solution.vide(m)
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -97,7 +97,10 @@
+ Les comparaisons excluent les exécutions échouées ou non enregistrées. Les coûts
+ bruts ne sont pas agrégés entre instances de tailles différentes. Les meilleurs
+ résultats observés ne démontrent pas l'optimalité. Le visualiseur fourni avec le
+-sujet utilise les `.ros`, dont le chemin d'instance est relatif au fichier solution.
++sujet utilise les `.ros`, dont le chemin d'instance est relatif au fichier solution
++quand c'est possible. Sous Windows, si l'instance et la solution sont sur des lecteurs
++différents, un chemin absolu est utilisé ; il faudra le mettre à jour si les fichiers
++sont déplacés.
+ Les données brutes des anciennes campagnes restent analysables ; les colonnes
+ et le contenu des CSV d'analyse ont été unifiés.
+ 
