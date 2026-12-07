@@ -226,3 +226,6 @@ __marimo__/
 
 #Solution folder
 *.ros
+
+Resultats/
+*.zip

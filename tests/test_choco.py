@@ -105,6 +105,9 @@ class ModeleSymbolique:
         domaines = [v.domaine for v in self.variables if v.nom.startswith('a_')]
         return any(self.compatible(ligne) for ligne in product(*domaines))
 
+    def find_solution(self):
+        return SimpleNamespace() if self.solve() else None
+
 
 def module_symbolique():
     spec = importlib.util.spec_from_file_location('nurse_rostering._choco_compact_test', Path(__file__).resolve().parents[1] / 'nurse_rostering' / 'choco.py')
@@ -188,7 +191,7 @@ class TestsChocoSymbolique(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.choco.construire_solution_faisable(self.m,duree_max=-1)
         for etat, exception in [('TERMINATED',None),('STOPPED',TimeoutError),('KILLED',RuntimeError)]:
-            solveur = SimpleNamespace(solve=lambda:False, limit_time=lambda t:None,
+            solveur = SimpleNamespace(find_solution=lambda:None, limit_time=lambda t:None,
                                       get_search_state=lambda:etat)
             with patch.object(self.choco,'_creer_modele_employe',return_value=(
                     SimpleNamespace(get_solver=lambda:solveur),[])):
@@ -197,6 +200,18 @@ class TestsChocoSymbolique(unittest.TestCase):
                 else:
                     with self.assertRaises(exception):
                         self.choco.construire_solution_faisable(self.m,duree_max=10)
+
+    def test_find_solution_avec_etat_terminated(self):
+        variable = Variable([0], 'a_0')
+        variable.valeur = 0
+        solveur = SimpleNamespace(find_solution=lambda:SimpleNamespace(),
+                                  get_search_state=lambda:'TERMINATED')
+        modele = SimpleNamespace(get_solver=lambda:solveur)
+        with patch.object(self.choco,'_creer_modele_employe',
+                          return_value=(modele,[variable])):
+            ligne = self.choco._resoudre_employe(
+                self.m, 0, None, self.choco._transitions(self.m), None)
+        self.assertEqual(ligne,[None])
 
 
 @unittest.skipUnless(importlib.util.find_spec('pychoco'), 'PyChoco non installé')

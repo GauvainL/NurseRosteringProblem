@@ -203,18 +203,25 @@ def _resoudre_employe(
         return None
     modele, variables = construit
     solveur = modele.get_solver()
+    solveur.set_activity_based_search(*variables)
+    print(f"Résolution employé {e} : {len(variables)} variables", flush=True)
     if restant is not None:
         # L'API documente une durée textuelle en secondes. Arrondi supérieur ;
         # la limite est coopérative et ne préempte pas la construction du modèle.
         solveur.limit_time(f"{ceil(restant)}s")
-    if not solveur.solve():
-        etat = solveur.get_search_state()
-        if etat == 'TERMINATED':
-            return None
-        if etat == 'STOPPED' and echeance is not None:
-            raise TimeoutError(f"Recherche interrompue pour l'employé {e}")
+        print(f"  budget restant : {restant:.3f}s", flush=True)
+    solution = solveur.find_solution()
+    if solution is not None:
+        print(f"  solution trouvée pour l'employé {e}", flush=True)
+        return _extraire_affectations(variables, len(probleme.P))
+
+    etat = solveur.get_search_state()
+    print(f"  aucun planning faisable pour l'employé {e} (état : {etat})", flush=True)
+    if etat == 'STOPPED' and echeance is not None:
+        raise TimeoutError(f"Recherche interrompue pour l'employé {e}")
+    if etat != 'TERMINATED':
         raise RuntimeError(f"Résolution interrompue pour l'employé {e} : {etat}")
-    return _extraire_affectations(variables, len(probleme.P))
+    return None
 
 
 def construire_solution_faisable(probleme: Modele, *,
@@ -224,6 +231,21 @@ def construire_solution_faisable(probleme: Modele, *,
     None signifie infaisabilité démontrée ; TimeoutError signale un budget
     épuisé. Le budget, facultatif, est partagé par tous les employés.
     """
+    print("Résumé du problème :", flush=True)
+    print(f"  horizon : {probleme.h} jours, {len(probleme.W)} week-ends", flush=True)
+    print(f"  postes : {len(probleme.P)}", flush=True)
+    print(f"  employés : {len(probleme.E)}", flush=True)
+    print(f"  budget : {duree_max if duree_max is not None else 'infini'}s", flush=True)
+    for e, emp in enumerate(probleme.E):
+        print(f"    employé {e} : {emp.t_min}-{emp.t_max}h, "
+              f"{emp.c_min}-{emp.c_max} jours consécutifs, "
+              f"{emp.r_min} jours repos consécutifs, "
+              f"{emp.w_max} week-ends, "
+              f"{sum(emp.m_max_p)} jours de travail maximum", flush=True)
+    for p, poste in enumerate(probleme.P):
+        print(f"    poste {p} : {poste.d_min}h, "
+              f"incompatible avec {len(poste.I)} autres postes", flush=True)
+        
     echeance = _echeance(duree_max)
     _valider_modele(probleme)
     transitions = _transitions(probleme)
