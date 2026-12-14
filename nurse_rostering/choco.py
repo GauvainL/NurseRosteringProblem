@@ -91,6 +91,9 @@ def _creer_modele_employe(probleme: Modele, e: int,
     # pour chaque couple de postes incompatibles.
     if len(transitions) < (n_p + 1) ** 2:
         couples = {tuple(t) for t in transitions}
+        transitions_filtrees: dict[
+            tuple[tuple[int, ...], tuple[int, ...]], list[list[int]]
+        ] = {}
         for j in range(h - 1):
             d, suivant = domaines_j[j:j+2]
             if d == [0] or suivant == [0]:
@@ -99,7 +102,16 @@ def _creer_modele_employe(probleme: Modele, e: int,
                 if (d[0], suivant[0]) not in couples:
                     return None
             else:
-                modele.table([a[j], a[j+1]], transitions).post()
+                cle = (tuple(d), tuple(suivant))
+                autorises = transitions_filtrees.get(cle)
+                if autorises is None:
+                    domaine, domaine_suivant = set(d), set(suivant)
+                    autorises = [t for t in transitions
+                                 if t[0] in domaine and t[1] in domaine_suivant]
+                    if not autorises:
+                        return None
+                    transitions_filtrees[cle] = autorises
+                modele.table([a[j], a[j+1]], autorises).post()
 
     # (3)-(4) Une variable de comptage par poste autorisé.
     comptes, durees = [], []
@@ -126,10 +138,22 @@ def _creer_modele_employe(probleme: Modele, e: int,
             modele.element(w, [0] + [1]*n_p, a[j], 0).post()
         travail.append(w)
 
-    # Renforcement redondant : bornes sur le nombre de jours travaillés.
-    # Utile lorsque les durées des postes sont identiques ou proches.
+    # Borne sur les jours travaillés, renforcée par les quotas de chaque poste.
     if durees:
-        minimum = (emp.t_min + max(durees) - 1) // max(durees)
+        capacites = sorted(
+            (probleme.P[p].d_min
+             for p, maximum_poste in enumerate(emp.m_max_p)
+             for _ in range(min(h, maximum_poste))),
+            reverse=True,
+        )
+        minimum = heures = 0
+        for duree in capacites:
+            if heures >= emp.t_min:
+                break
+            heures += duree
+            minimum += 1
+        if heures < emp.t_min:
+            return None
         maximum = min(h, emp.t_max // min(durees), sum(emp.m_max_p))
         if minimum > maximum:
             return None

@@ -40,6 +40,8 @@ class ModeleSymbolique:
     def __init__(self):
         self.variables = []
         self.relations = []
+        self.tables = []
+        self.sum_bounds = []
         self.etat = 'TERMINATED'
 
     def intvar(self, lb, ub=None, name=None):
@@ -53,6 +55,7 @@ class ModeleSymbolique:
 
     def table(self, variables, tuples):
         autorises = set(map(tuple, tuples))
+        self.tables.append(autorises)
         return self._contrainte(lambda: tuple(v.valeur for v in variables) in autorises)
 
     def count(self, valeur, variables, nombre):
@@ -73,6 +76,7 @@ class ModeleSymbolique:
         return self._contrainte(predicat)
 
     def sum(self, variables, op, rhs):
+        self.sum_bounds.append((op, rhs))
         return self.scalar(variables, [1]*len(variables), op, rhs)
 
     def compatible(self, ligne):
@@ -100,6 +104,9 @@ class ModeleSymbolique:
 
     def get_search_state(self):
         return self.etat
+
+    def set_activity_based_search(self, *variables):
+        self.search_variables = variables
 
     def solve(self):
         domaines = [v.domaine for v in self.variables if v.nom.startswith('a_')]
@@ -137,6 +144,28 @@ class TestsChocoSymbolique(unittest.TestCase):
             for ligne in product((0,1,2), repeat=m.h):
                 s.affectations[0] = [p-1 if p else None for p in ligne]
                 self.assertEqual(modele.compatible(ligne), all(reference_binaire(s,m,0)), ligne)
+
+    def test_borne_jours_travailles_tient_compte_des_quotas(self):
+        employe = self.m.E[0]
+        self.m.P[1].d_min = 600
+        employe.m_max_p = [7, 1]
+        employe.t_min = 2400
+
+        modele, _ = self.choco.creer_modele_employe(self.m, 0)
+
+        self.assertIn(('>=', 5), modele.sum_bounds)
+
+    def test_transitions_filtrees_par_domaines_journaliers(self):
+        domaines = [[0, 1] for _ in self.m.J]
+
+        modele, _ = self.choco.creer_modele_employe(self.m, 0, domaines)
+
+        attendues = {
+            tuple(t) for t in self.choco._transitions(self.m)
+            if t[0] in (0, 1) and t[1] in (0, 1)
+        }
+        self.assertTrue(modele.tables)
+        self.assertTrue(all(table == attendues for table in modele.tables))
 
     def test_decomposition_et_copie(self):
         self.m.E[0].t_min = 480
@@ -192,6 +221,7 @@ class TestsChocoSymbolique(unittest.TestCase):
             self.choco.construire_solution_faisable(self.m,duree_max=-1)
         for etat, exception in [('TERMINATED',None),('STOPPED',TimeoutError),('KILLED',RuntimeError)]:
             solveur = SimpleNamespace(find_solution=lambda:None, limit_time=lambda t:None,
+                                      set_activity_based_search=lambda *vs:None,
                                       get_search_state=lambda:etat)
             with patch.object(self.choco,'_creer_modele_employe',return_value=(
                     SimpleNamespace(get_solver=lambda:solveur),[])):
@@ -205,6 +235,7 @@ class TestsChocoSymbolique(unittest.TestCase):
         variable = Variable([0], 'a_0')
         variable.valeur = 0
         solveur = SimpleNamespace(find_solution=lambda:SimpleNamespace(),
+                                  set_activity_based_search=lambda *vs:None,
                                   get_search_state=lambda:'TERMINATED')
         modele = SimpleNamespace(get_solver=lambda:solveur)
         with patch.object(self.choco,'_creer_modele_employe',
